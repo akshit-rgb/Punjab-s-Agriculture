@@ -1,0 +1,318 @@
+cgwb_district,cgwb_unit_name,gw_category_2025,canal_rehab_dummy,gw_deteriorated_24_25,stage_2025_unit_pct,dist_stage_of_extraction_pct,dist_extractable_gw_ham,dist_extraction_total_ham,block_uid,block_name_gpkg,district_gpkg,pc11_subdistrict_id,match_method,match_score
+Amritsar,Tarsikka,Over-Exploited,0,0,,160.33,124711.65,199943.98,5138,Baba Bakala (1),Amritsar,00258,exact_tehsil_block,1.0
+Amritsar,Tarsikka,Over-Exploited,0,0,,160.33,124711.65,199943.98,5931,Baba Bakala (2),Amritsar,00258,exact_tehsil_block,1.0
+Amritsar,Attari,Over-Exploited,0,0,,160.33,124711.65,199943.98,7745,Amritsar- II (1),Amritsar,00257,exact_tehsil_block,1.0
+Amritsar,Attari,Over-Exploited,0,0,,160.33,124711.65,199943.98,6347,Amritsar- II (2),Amritsar,00257,exact_tehsil_block,1.0
+Amritsar,Rayya,Over-Exploited,0,0,,160.33,124711.65,199943.98,5138,Baba Bakala (1),Amritsar,00258,exact_tehsil_block,1.0
+Amritsar,Rayya,Over-Exploited,0,0,,160.33,124711.65,199943.98,5931,Baba Bakala (2),Amritsar,00258,exact_tehsil_block,1.0
+Amritsar,Majitha,Over-Exploited,0,0,,160.33,124711.65,199943.98,3566,Amritsar -I (1),Amritsar,00256,exact_tehsil_block,1.0
+Amritsar,Majitha,Over-Exploited,0,0,,160.33,124711.65,199943.98,2437,Amritsar -I (2),Amritsar,00256,exact_tehsil_block,1.0
+Amritsar,Chogawan,Over-Exploited,0,0,,160.33,124711.65,199943.98,51,Ajnala (1),Amritsar,00255,exact_tehsil_block,1.0
+Amritsar,Chogawan,Over-Exploited,0,0,,160.33,124711.65,199943.98,1341,Ajnala (2),Amritsar,00255,exact_tehsil_block,1.0
+Amritsar,Chogawan,Over-Exploited,0,0,,160.33,124711.65,199943.98,2166,Ajnala (3),Amritsar,00255,exact_tehsil_block,1.0
+Amritsar,Jandiala Guru,Over-Exploited,0,0,,160.33,124711.65,199943.98,3566,Amritsar -I (1),Amritsar,00256,exact_tehsil_block,1.0
+Amritsar,Jandiala Guru,Over-Exploited,0,0,,160.33,124711.65,199943.98,2437,Amritsar -I (2),Amritsar,00256,exact_tehsil_block,1.0
+Amritsar,Verka,Over-Exploited,0,0,,160.33,124711.65,199943.98,3566,Amritsar -I (1),Amritsar,00256,exact_tehsil_block,1.0
+Amritsar,Verka,Over-Exploited,0,0,,160.33,124711.65,199943.98,2437,Amritsar -I (2),Amritsar,00256,exact_tehsil_block,1.0
+Amritsar,Amritsar Urban,Over-Exploited,0,0,,160.33,124711.65,199943.98,3566,Amritsar -I (1),Amritsar,00256,exact_tehsil_block,1.0
+Amritsar,Amritsar Urban,Over-Exploited,0,0,,160.33,124711.65,199943.98,2437,Amritsar -I (2),Amritsar,00256,exact_tehsil_block,1.0
+Amritsar,Harsha Chhina,Over-Exploited,0,0,,160.33,124711.65,199943.98,51,Ajnala (1),Amritsar,00255,exact_tehsil_block,1.0
+Amritsar,Harsha Chhina,Over-Exploited,0,0,,160.33,124711.65,199943.98,1341,Ajnala (2),Amritsar,00255,exact_tehsil_block,1.0
+Amritsar,Harsha Chhina,Over-Exploited,0,0,,160.33,124711.65,199943.98,2166,Ajnala (3),Amritsar,00255,exact_tehsil_block,1.0
+Amritsar,Ajnala,Over-Exploited,0,0,,160.33,124711.65,199943.98,51,Ajnala (1),Amritsar,00255,exact_tehsil_block,1.0
+Amritsar,Ajnala,Over-Exploited,0,0,,160.33,124711.65,199943.98,1341,Ajnala (2),Amritsar,00255,exact_tehsil_block,1.0
+Amritsar,Ajnala,Over-Exploited,0,0,,160.33,124711.65,199943.98,2166,Ajnala (3),Amritsar,00255,exact_tehsil_block,1.0
+Barnala,Sehna,Over-Exploited,0,0,,219.36,48893.01,107249.28,6946,Tapa,Barnala,00276,exact_tehsil_block,1.0
+Barnala,Barnala,Over-Exploited,0,0,,219.36,48893.01,107249.28,6947,Barnala (1),Barnala,00275,exact_tehsil_block,1.0
+Barnala,Barnala,Over-Exploited,0,0,,219.36,48893.01,107249.28,6948,Barnala (2),Barnala,00275,exact_tehsil_block,1.0
+Barnala,Mahal Kalan,Over-Exploited,0,0,,219.36,48893.01,107249.28,6947,Barnala (1),Barnala,00275,exact_tehsil_block,1.0
+Barnala,Mahal Kalan,Over-Exploited,0,0,,219.36,48893.01,107249.28,6948,Barnala (2),Barnala,00275,exact_tehsil_block,1.0
+Bathinda,Sangat,Semi-Critical,0,1,72.27,128.04,123264.31,157825.23,664,Bathinda (1),Bathinda,00245,exact_tehsil_block,1.0
+Bathinda,Sangat,Semi-Critical,0,0,,128.04,123264.31,157825.23,4221,Bathinda (2),Bathinda,00245,exact_tehsil_block,1.0
+Bathinda,Sangat,Semi-Critical,0,0,,128.04,123264.31,157825.23,5351,Bathinda (3),Bathinda,00245,exact_tehsil_block,1.0
+Bathinda,Goniana Mandi,Over-Exploited,0,0,,128.04,123264.31,157825.23,664,Bathinda (1),Bathinda,00245,exact_tehsil_block,1.0
+Bathinda,Goniana Mandi,Over-Exploited,0,0,,128.04,123264.31,157825.23,4221,Bathinda (2),Bathinda,00245,exact_tehsil_block,1.0
+Bathinda,Goniana Mandi,Over-Exploited,0,0,,128.04,123264.31,157825.23,5351,Bathinda (3),Bathinda,00245,exact_tehsil_block,1.0
+Bathinda,Talwandi Sabo,Semi-Critical,0,1,71.85,128.04,123264.31,157825.23,3777,Talwandi Sabo (1),Bathinda,00246,exact_tehsil_block,1.0
+Bathinda,Talwandi Sabo,Semi-Critical,0,0,,128.04,123264.31,157825.23,5880,Talwandi Sabo (2),Bathinda,00246,exact_tehsil_block,1.0
+Bathinda,Maur,Over-Exploited,0,0,,128.04,123264.31,157825.23,3777,Talwandi Sabo (1),Bathinda,00246,exact_tehsil_block,1.0
+Bathinda,Maur,Over-Exploited,0,0,,128.04,123264.31,157825.23,5880,Talwandi Sabo (2),Bathinda,00246,exact_tehsil_block,1.0
+Bathinda,Bathinda,Semi-Critical,1,0,86.42,128.04,123264.31,157825.23,664,Bathinda (1),Bathinda,00245,exact_tehsil_block,1.0
+Bathinda,Bathinda,Semi-Critical,0,0,,128.04,123264.31,157825.23,4221,Bathinda (2),Bathinda,00245,exact_tehsil_block,1.0
+Bathinda,Bathinda,Semi-Critical,0,0,,128.04,123264.31,157825.23,5351,Bathinda (3),Bathinda,00245,exact_tehsil_block,1.0
+Bathinda,Nathana,Over-Exploited,0,0,,128.04,123264.31,157825.23,664,Bathinda (1),Bathinda,00245,exact_tehsil_block,1.0
+Bathinda,Nathana,Over-Exploited,0,0,,128.04,123264.31,157825.23,4221,Bathinda (2),Bathinda,00245,exact_tehsil_block,1.0
+Bathinda,Nathana,Over-Exploited,0,0,,128.04,123264.31,157825.23,5351,Bathinda (3),Bathinda,00245,exact_tehsil_block,1.0
+Bathinda,Rampura,Semi-Critical,0,0,,128.04,123264.31,157825.23,4740,Rampura Phul (1),Bathinda,00244,exact_tehsil_block,1.0
+Bathinda,Rampura,Semi-Critical,0,0,,128.04,123264.31,157825.23,766,Rampura Phul (2),Bathinda,00244,exact_tehsil_block,1.0
+Bathinda,Rampura,Semi-Critical,0,0,,128.04,123264.31,157825.23,5067,Rampura Phul (3),Bathinda,00244,exact_tehsil_block,1.0
+Bathinda,Phul,Over-Exploited,0,0,,128.04,123264.31,157825.23,4740,Rampura Phul (1),Bathinda,00244,exact_tehsil_block,1.0
+Bathinda,Phul,Over-Exploited,0,0,,128.04,123264.31,157825.23,766,Rampura Phul (2),Bathinda,00244,exact_tehsil_block,1.0
+Bathinda,Phul,Over-Exploited,0,0,,128.04,123264.31,157825.23,5067,Rampura Phul (3),Bathinda,00244,exact_tehsil_block,1.0
+Bathinda,Bhagta Bhai Ka,Over-Exploited,0,0,,128.04,123264.31,157825.23,4740,Rampura Phul (1),Bathinda,00244,exact_tehsil_block,1.0
+Bathinda,Bhagta Bhai Ka,Over-Exploited,0,0,,128.04,123264.31,157825.23,766,Rampura Phul (2),Bathinda,00244,exact_tehsil_block,1.0
+Bathinda,Bhagta Bhai Ka,Over-Exploited,0,0,,128.04,123264.31,157825.23,5067,Rampura Phul (3),Bathinda,00244,exact_tehsil_block,1.0
+Faridkot,Faridkot,Critical,1,0,93.1,119.22,43046.68,51318.27,1762,Faridkot,Faridkot,00242,exact_tehsil_block,1.0
+Faridkot,Kot Kapura,Over-Exploited,0,0,,119.22,43046.68,51318.27,1762,Faridkot,Faridkot,00242,exact_tehsil_block,1.0
+Faridkot,Jaiton,Over-Exploited,0,0,,119.22,43046.68,51318.27,3174,Jaitu,Faridkot,00243,exact_tehsil_block,1.0
+Fatehgarh Sahib,Khamanon,Over-Exploited,0,0,,182.13,35756.99,65125.37,2935,Khamanon,Fatehgarh Sahib,00223,exact_tehsil_block,1.0
+Fatehgarh Sahib,Sirhind,Over-Exploited,0,0,,182.13,35756.99,65125.37,5670,Fatehgarh Sahib (1),Fatehgarh Sahib,00221,exact_tehsil_block,1.0
+Fatehgarh Sahib,Sirhind,Over-Exploited,0,0,,182.13,35756.99,65125.37,2996,Fatehgarh Sahib (2),Fatehgarh Sahib,00221,exact_tehsil_block,1.0
+Fatehgarh Sahib,Amloh,Over-Exploited,0,0,,182.13,35756.99,65125.37,152,Amloh,Fatehgarh Sahib,00222,exact_tehsil_block,1.0
+Fatehgarh Sahib,Khera,Over-Exploited,0,0,,182.13,35756.99,65125.37,5670,Fatehgarh Sahib (1),Fatehgarh Sahib,00221,exact_tehsil_block,1.0
+Fatehgarh Sahib,Khera,Over-Exploited,0,0,,182.13,35756.99,65125.37,2996,Fatehgarh Sahib (2),Fatehgarh Sahib,00221,exact_tehsil_block,1.0
+Fatehgarh Sahib,Bassi Pathanan,Over-Exploited,0,0,,182.13,35756.99,65125.37,653,Bassi Pathana,Fatehgarh Sahib,00220,exact_tehsil_block,1.0
+Fazilka,Arniwala Sheikh Subanpur,Semi-Critical,0,0,,65.18,66186.63,43141.14,6950,Fazilka,Fazilka,00237,exact_tehsil_block,1.0
+Fazilka,Jalalabad,Over-Exploited,0,0,,65.18,66186.63,43141.14,6952,Jalalabad (2),Fazilka,00236,exact_tehsil_block,1.0
+Firozpur,Makhu,Semi-Critical,0,1,77.85,108.86,125528.76,136651.96,3574,Zira (1),Firozpur,00234,exact_tehsil_block,1.0
+Firozpur,Makhu,Semi-Critical,0,0,,108.86,125528.76,136651.96,6484,Zira (2),Firozpur,00234,exact_tehsil_block,1.0
+Firozpur,Mamdot,Critical,1,0,99.85,108.86,125528.76,136651.96,1911,Firozpur (1),Firozpur,00235,exact_tehsil_block,1.0
+Firozpur,Mamdot,Critical,0,0,,108.86,125528.76,136651.96,1783,Firozpur (2),Firozpur,00235,exact_tehsil_block,1.0
+Firozpur,Mamdot,Critical,0,0,,108.86,125528.76,136651.96,3615,Firozpur (3),Firozpur,00235,exact_tehsil_block,1.0
+Firozpur,Zira,Over-Exploited,0,0,,108.86,125528.76,136651.96,3574,Zira (1),Firozpur,00234,exact_tehsil_block,1.0
+Firozpur,Zira,Over-Exploited,0,0,,108.86,125528.76,136651.96,6484,Zira (2),Firozpur,00234,exact_tehsil_block,1.0
+Firozpur,Firozpur,Critical,0,0,,108.86,125528.76,136651.96,1911,Firozpur (1),Firozpur,00235,exact_tehsil_block,1.0
+Firozpur,Firozpur,Critical,0,0,,108.86,125528.76,136651.96,1783,Firozpur (2),Firozpur,00235,exact_tehsil_block,1.0
+Firozpur,Firozpur,Critical,0,0,,108.86,125528.76,136651.96,3615,Firozpur (3),Firozpur,00235,exact_tehsil_block,1.0
+Firozpur,Ghall Khurd,Over-Exploited,0,0,,108.86,125528.76,136651.96,1911,Firozpur (1),Firozpur,00235,exact_tehsil_block,1.0
+Firozpur,Ghall Khurd,Over-Exploited,0,0,,108.86,125528.76,136651.96,1783,Firozpur (2),Firozpur,00235,exact_tehsil_block,1.0
+Firozpur,Ghall Khurd,Over-Exploited,0,0,,108.86,125528.76,136651.96,3615,Firozpur (3),Firozpur,00235,exact_tehsil_block,1.0
+Gurdaspur,Dorangala,Semi-Critical,0,0,,121.14,136765.79,165672.55,2079,Gurdaspur (1),Gurdaspur,00202,exact_tehsil_block,1.0
+Gurdaspur,Dorangala,Semi-Critical,0,0,,121.14,136765.79,165672.55,1637,Gurdaspur (2),Gurdaspur,00202,exact_tehsil_block,1.0
+Gurdaspur,Dorangala,Semi-Critical,0,0,,121.14,136765.79,165672.55,2580,Gurdaspur (3),Gurdaspur,00202,exact_tehsil_block,1.0
+Gurdaspur,Dorangala,Semi-Critical,0,0,,121.14,136765.79,165672.55,7747,Gurdaspur (4),Gurdaspur,00202,exact_tehsil_block,1.0
+Gurdaspur,Dorangala,Semi-Critical,0,0,,121.14,136765.79,165672.55,1585,Gurdaspur (5),Gurdaspur,00202,exact_tehsil_block,1.0
+Gurdaspur,Dorangala,Semi-Critical,0,0,,121.14,136765.79,165672.55,2615,Gurdaspur (6),Gurdaspur,00202,exact_tehsil_block,1.0
+Gurdaspur,Sri Hargobindpur,Critical,0,0,,121.14,136765.79,165672.55,5593,Batala (1),Gurdaspur,00203,exact_tehsil_block,1.0
+Gurdaspur,Sri Hargobindpur,Critical,0,0,,121.14,136765.79,165672.55,660,Batala (2),Gurdaspur,00203,exact_tehsil_block,1.0
+Gurdaspur,Sri Hargobindpur,Critical,0,0,,121.14,136765.79,165672.55,4895,Batala (3),Gurdaspur,00203,exact_tehsil_block,1.0
+Gurdaspur,Sri Hargobindpur,Critical,0,0,,121.14,136765.79,165672.55,1770,Batala (4),Gurdaspur,00203,exact_tehsil_block,1.0
+Gurdaspur,Kahnuwan,Over-Exploited,0,0,,121.14,136765.79,165672.55,2079,Gurdaspur (1),Gurdaspur,00202,exact_tehsil_block,1.0
+Gurdaspur,Kahnuwan,Over-Exploited,0,0,,121.14,136765.79,165672.55,1637,Gurdaspur (2),Gurdaspur,00202,exact_tehsil_block,1.0
+Gurdaspur,Kahnuwan,Over-Exploited,0,0,,121.14,136765.79,165672.55,2580,Gurdaspur (3),Gurdaspur,00202,exact_tehsil_block,1.0
+Gurdaspur,Kahnuwan,Over-Exploited,0,0,,121.14,136765.79,165672.55,7747,Gurdaspur (4),Gurdaspur,00202,exact_tehsil_block,1.0
+Gurdaspur,Kahnuwan,Over-Exploited,0,0,,121.14,136765.79,165672.55,1585,Gurdaspur (5),Gurdaspur,00202,exact_tehsil_block,1.0
+Gurdaspur,Kahnuwan,Over-Exploited,0,0,,121.14,136765.79,165672.55,2615,Gurdaspur (6),Gurdaspur,00202,exact_tehsil_block,1.0
+Gurdaspur,Qadian,Critical,1,0,99.3,121.14,136765.79,165672.55,5593,Batala (1),Gurdaspur,00203,exact_tehsil_block,1.0
+Gurdaspur,Qadian,Critical,0,0,,121.14,136765.79,165672.55,660,Batala (2),Gurdaspur,00203,exact_tehsil_block,1.0
+Gurdaspur,Qadian,Critical,0,0,,121.14,136765.79,165672.55,4895,Batala (3),Gurdaspur,00203,exact_tehsil_block,1.0
+Gurdaspur,Qadian,Critical,0,0,,121.14,136765.79,165672.55,1770,Batala (4),Gurdaspur,00203,exact_tehsil_block,1.0
+Gurdaspur,Kalanaur,Over-Exploited,0,0,,121.14,136765.79,165672.55,2079,Gurdaspur (1),Gurdaspur,00202,exact_tehsil_block,1.0
+Gurdaspur,Kalanaur,Over-Exploited,0,0,,121.14,136765.79,165672.55,1637,Gurdaspur (2),Gurdaspur,00202,exact_tehsil_block,1.0
+Gurdaspur,Kalanaur,Over-Exploited,0,0,,121.14,136765.79,165672.55,2580,Gurdaspur (3),Gurdaspur,00202,exact_tehsil_block,1.0
+Gurdaspur,Kalanaur,Over-Exploited,0,0,,121.14,136765.79,165672.55,7747,Gurdaspur (4),Gurdaspur,00202,exact_tehsil_block,1.0
+Gurdaspur,Kalanaur,Over-Exploited,0,0,,121.14,136765.79,165672.55,1585,Gurdaspur (5),Gurdaspur,00202,exact_tehsil_block,1.0
+Gurdaspur,Kalanaur,Over-Exploited,0,0,,121.14,136765.79,165672.55,2615,Gurdaspur (6),Gurdaspur,00202,exact_tehsil_block,1.0
+Gurdaspur,Dhariwal,Over-Exploited,0,0,,121.14,136765.79,165672.55,2079,Gurdaspur (1),Gurdaspur,00202,exact_tehsil_block,1.0
+Gurdaspur,Dhariwal,Over-Exploited,0,0,,121.14,136765.79,165672.55,1637,Gurdaspur (2),Gurdaspur,00202,exact_tehsil_block,1.0
+Gurdaspur,Dhariwal,Over-Exploited,0,0,,121.14,136765.79,165672.55,2580,Gurdaspur (3),Gurdaspur,00202,exact_tehsil_block,1.0
+Gurdaspur,Dhariwal,Over-Exploited,0,0,,121.14,136765.79,165672.55,7747,Gurdaspur (4),Gurdaspur,00202,exact_tehsil_block,1.0
+Gurdaspur,Dhariwal,Over-Exploited,0,0,,121.14,136765.79,165672.55,1585,Gurdaspur (5),Gurdaspur,00202,exact_tehsil_block,1.0
+Gurdaspur,Dhariwal,Over-Exploited,0,0,,121.14,136765.79,165672.55,2615,Gurdaspur (6),Gurdaspur,00202,exact_tehsil_block,1.0
+Gurdaspur,Fatehgarh Churian,Over-Exploited,0,0,,121.14,136765.79,165672.55,5593,Batala (1),Gurdaspur,00203,exact_tehsil_block,1.0
+Gurdaspur,Fatehgarh Churian,Over-Exploited,0,0,,121.14,136765.79,165672.55,660,Batala (2),Gurdaspur,00203,exact_tehsil_block,1.0
+Gurdaspur,Fatehgarh Churian,Over-Exploited,0,0,,121.14,136765.79,165672.55,4895,Batala (3),Gurdaspur,00203,exact_tehsil_block,1.0
+Gurdaspur,Fatehgarh Churian,Over-Exploited,0,0,,121.14,136765.79,165672.55,1770,Batala (4),Gurdaspur,00203,exact_tehsil_block,1.0
+Gurdaspur,Gurdaspur,Over-Exploited,0,0,,121.14,136765.79,165672.55,2079,Gurdaspur (1),Gurdaspur,00202,exact_tehsil_block,1.0
+Gurdaspur,Gurdaspur,Over-Exploited,0,0,,121.14,136765.79,165672.55,1637,Gurdaspur (2),Gurdaspur,00202,exact_tehsil_block,1.0
+Gurdaspur,Gurdaspur,Over-Exploited,0,0,,121.14,136765.79,165672.55,2580,Gurdaspur (3),Gurdaspur,00202,exact_tehsil_block,1.0
+Gurdaspur,Gurdaspur,Over-Exploited,0,0,,121.14,136765.79,165672.55,7747,Gurdaspur (4),Gurdaspur,00202,exact_tehsil_block,1.0
+Gurdaspur,Gurdaspur,Over-Exploited,0,0,,121.14,136765.79,165672.55,1585,Gurdaspur (5),Gurdaspur,00202,exact_tehsil_block,1.0
+Gurdaspur,Gurdaspur,Over-Exploited,0,0,,121.14,136765.79,165672.55,2615,Gurdaspur (6),Gurdaspur,00202,exact_tehsil_block,1.0
+Gurdaspur,Batala,Over-Exploited,0,0,,121.14,136765.79,165672.55,5593,Batala (1),Gurdaspur,00203,exact_tehsil_block,1.0
+Gurdaspur,Batala,Over-Exploited,0,0,,121.14,136765.79,165672.55,660,Batala (2),Gurdaspur,00203,exact_tehsil_block,1.0
+Gurdaspur,Batala,Over-Exploited,0,0,,121.14,136765.79,165672.55,4895,Batala (3),Gurdaspur,00203,exact_tehsil_block,1.0
+Gurdaspur,Batala,Over-Exploited,0,0,,121.14,136765.79,165672.55,1770,Batala (4),Gurdaspur,00203,exact_tehsil_block,1.0
+Gurdaspur,Dera Baba Nanak,Over-Exploited,0,0,,121.14,136765.79,165672.55,1513,Dera Baba Nanak,Gurdaspur,00204,exact_tehsil_block,1.0
+Hoshiarpur,Hajipur,Semi-Critical,0,0,,124.81,80412.83,100362.62,5881,Mukerian (1),Hoshiarpur,00215,exact_tehsil_block,1.0
+Hoshiarpur,Hajipur,Semi-Critical,0,0,,124.81,80412.83,100362.62,2107,Mukerian (2),Hoshiarpur,00215,exact_tehsil_block,1.0
+Hoshiarpur,Hajipur,Semi-Critical,0,0,,124.81,80412.83,100362.62,3960,Mukerian (3),Hoshiarpur,00215,exact_tehsil_block,1.0
+Hoshiarpur,Bhunga,Critical,0,1,90.58,124.81,80412.83,100362.62,2245,Hoshiarpur (1),Hoshiarpur,00216,exact_tehsil_block,1.0
+Hoshiarpur,Bhunga,Critical,0,0,,124.81,80412.83,100362.62,2246,Hoshiarpur (2),Hoshiarpur,00216,exact_tehsil_block,1.0
+Hoshiarpur,Bhunga,Critical,0,0,,124.81,80412.83,100362.62,892,Hoshiarpur (3),Hoshiarpur,00216,exact_tehsil_block,1.0
+Hoshiarpur,Garh Shankar,Over-Exploited,0,0,,124.81,80412.83,100362.62,1876,Garhshankar (1),Hoshiarpur,00217,exact_tehsil_block,1.0
+Hoshiarpur,Garh Shankar,Over-Exploited,0,0,,124.81,80412.83,100362.62,3532,Garhshankar (2),Hoshiarpur,00217,exact_tehsil_block,1.0
+Hoshiarpur,Hoshiarpur-2,Critical,0,1,97.81,124.81,80412.83,100362.62,2245,Hoshiarpur (1),Hoshiarpur,00216,exact_tehsil_block,1.0
+Hoshiarpur,Hoshiarpur-2,Critical,0,0,,124.81,80412.83,100362.62,2246,Hoshiarpur (2),Hoshiarpur,00216,exact_tehsil_block,1.0
+Hoshiarpur,Hoshiarpur-2,Critical,0,0,,124.81,80412.83,100362.62,892,Hoshiarpur (3),Hoshiarpur,00216,exact_tehsil_block,1.0
+Hoshiarpur,Hoshiarpur-1,Over-Exploited,0,0,,124.81,80412.83,100362.62,2245,Hoshiarpur (1),Hoshiarpur,00216,exact_tehsil_block,1.0
+Hoshiarpur,Hoshiarpur-1,Over-Exploited,0,0,,124.81,80412.83,100362.62,2246,Hoshiarpur (2),Hoshiarpur,00216,exact_tehsil_block,1.0
+Hoshiarpur,Hoshiarpur-1,Over-Exploited,0,0,,124.81,80412.83,100362.62,892,Hoshiarpur (3),Hoshiarpur,00216,exact_tehsil_block,1.0
+Hoshiarpur,Dasuya,Over-Exploited,0,0,,124.81,80412.83,100362.62,1464,Dasua (1),Hoshiarpur,00214,exact_tehsil_block,1.0
+Hoshiarpur,Dasuya,Over-Exploited,0,0,,124.81,80412.83,100362.62,5893,Dasua (2),Hoshiarpur,00214,exact_tehsil_block,1.0
+Hoshiarpur,Mahilpur,Over-Exploited,0,0,,124.81,80412.83,100362.62,1876,Garhshankar (1),Hoshiarpur,00217,exact_tehsil_block,1.0
+Hoshiarpur,Mahilpur,Over-Exploited,0,0,,124.81,80412.83,100362.62,3532,Garhshankar (2),Hoshiarpur,00217,exact_tehsil_block,1.0
+Hoshiarpur,Tanda,Over-Exploited,0,0,,124.81,80412.83,100362.62,1464,Dasua (1),Hoshiarpur,00214,exact_tehsil_block,1.0
+Hoshiarpur,Tanda,Over-Exploited,0,0,,124.81,80412.83,100362.62,5893,Dasua (2),Hoshiarpur,00214,exact_tehsil_block,1.0
+Hoshiarpur,Mukerian,Over-Exploited,0,0,,124.81,80412.83,100362.62,5881,Mukerian (1),Hoshiarpur,00215,exact_tehsil_block,1.0
+Hoshiarpur,Mukerian,Over-Exploited,0,0,,124.81,80412.83,100362.62,2107,Mukerian (2),Hoshiarpur,00215,exact_tehsil_block,1.0
+Hoshiarpur,Mukerian,Over-Exploited,0,0,,124.81,80412.83,100362.62,3960,Mukerian (3),Hoshiarpur,00215,exact_tehsil_block,1.0
+Jalandhar,Lohian,Over-Exploited,0,0,,281.17,86196.69,242359.13,3432,Shahkot (1),Jalandhar,00209,exact_tehsil_block,1.0
+Jalandhar,Lohian,Over-Exploited,0,0,,281.17,86196.69,242359.13,5512,Shahkot (2),Jalandhar,00209,exact_tehsil_block,1.0
+Jalandhar,Nur Mahal,Over-Exploited,0,0,,281.17,86196.69,242359.13,4357,Phillaur (1),Jalandhar,00211,exact_tehsil_block,1.0
+Jalandhar,Nur Mahal,Over-Exploited,0,0,,281.17,86196.69,242359.13,4733,Phillaur (2),Jalandhar,00211,exact_tehsil_block,1.0
+Jalandhar,Nur Mahal,Over-Exploited,0,0,,281.17,86196.69,242359.13,5217,Phillaur (3),Jalandhar,00211,exact_tehsil_block,1.0
+Jalandhar,Bhogpur,Over-Exploited,0,0,,281.17,86196.69,242359.13,872,Jalandhar - II,Jalandhar,00213,exact_tehsil_block,1.0
+Jalandhar,Jalandhar East,Over-Exploited,0,0,,281.17,86196.69,242359.13,2388,Jalandhar - I (1),Jalandhar,00212,exact_tehsil_block,1.0
+Jalandhar,Jalandhar East,Over-Exploited,0,0,,281.17,86196.69,242359.13,16,Jalandhar - I (2),Jalandhar,00212,exact_tehsil_block,1.0
+Jalandhar,Jalandhar West,Over-Exploited,0,0,,281.17,86196.69,242359.13,2388,Jalandhar - I (1),Jalandhar,00212,exact_tehsil_block,1.0
+Jalandhar,Jalandhar West,Over-Exploited,0,0,,281.17,86196.69,242359.13,16,Jalandhar - I (2),Jalandhar,00212,exact_tehsil_block,1.0
+Jalandhar,Rurka Kalan,Over-Exploited,0,0,,281.17,86196.69,242359.13,4357,Phillaur (1),Jalandhar,00211,exact_tehsil_block,1.0
+Jalandhar,Rurka Kalan,Over-Exploited,0,0,,281.17,86196.69,242359.13,4733,Phillaur (2),Jalandhar,00211,exact_tehsil_block,1.0
+Jalandhar,Rurka Kalan,Over-Exploited,0,0,,281.17,86196.69,242359.13,5217,Phillaur (3),Jalandhar,00211,exact_tehsil_block,1.0
+Jalandhar,Jalandhar City,Over-Exploited,0,0,,281.17,86196.69,242359.13,2388,Jalandhar - I (1),Jalandhar,00212,exact_tehsil_block,1.0
+Jalandhar,Jalandhar City,Over-Exploited,0,0,,281.17,86196.69,242359.13,16,Jalandhar - I (2),Jalandhar,00212,exact_tehsil_block,1.0
+Jalandhar,Phillaur,Over-Exploited,0,0,,281.17,86196.69,242359.13,4357,Phillaur (1),Jalandhar,00211,exact_tehsil_block,1.0
+Jalandhar,Phillaur,Over-Exploited,0,0,,281.17,86196.69,242359.13,4733,Phillaur (2),Jalandhar,00211,exact_tehsil_block,1.0
+Jalandhar,Phillaur,Over-Exploited,0,0,,281.17,86196.69,242359.13,5217,Phillaur (3),Jalandhar,00211,exact_tehsil_block,1.0
+Jalandhar,Nakodar,Over-Exploited,0,0,,281.17,86196.69,242359.13,4102,Nakodar,Jalandhar,00210,exact_tehsil_block,1.0
+Jalandhar,Mehatpur,Over-Exploited,0,0,,281.17,86196.69,242359.13,4102,Nakodar,Jalandhar,00210,exact_tehsil_block,1.0
+Jalandhar,Adampur,Over-Exploited,0,0,,281.17,86196.69,242359.13,872,Jalandhar - II,Jalandhar,00213,exact_tehsil_block,1.0
+Jalandhar,Shahkot,Over-Exploited,0,0,,281.17,86196.69,242359.13,3432,Shahkot (1),Jalandhar,00209,exact_tehsil_block,1.0
+Jalandhar,Shahkot,Over-Exploited,0,0,,281.17,86196.69,242359.13,5512,Shahkot (2),Jalandhar,00209,exact_tehsil_block,1.0
+Kapurthala,Phagwara,Over-Exploited,0,0,,242.96,56633.74,137596.23,4724,Phagwara,Kapurthala,00208,exact_tehsil_block,1.0
+Kapurthala,Dhilwan,Over-Exploited,0,0,,242.96,56633.74,137596.23,2749,Kapurthala (1),Kapurthala,00206,exact_tehsil_block,1.0
+Kapurthala,Dhilwan,Over-Exploited,0,0,,242.96,56633.74,137596.23,1609,Kapurthala (2),Kapurthala,00206,exact_tehsil_block,1.0
+Kapurthala,Kapurthala,Over-Exploited,0,0,,242.96,56633.74,137596.23,2749,Kapurthala (1),Kapurthala,00206,exact_tehsil_block,1.0
+Kapurthala,Kapurthala,Over-Exploited,0,0,,242.96,56633.74,137596.23,1609,Kapurthala (2),Kapurthala,00206,exact_tehsil_block,1.0
+Kapurthala,Nadala,Over-Exploited,0,0,,242.96,56633.74,137596.23,4045,Bhulath,Kapurthala,00205,exact_tehsil_block,1.0
+Kapurthala,Sultanpur Lodhi,Over-Exploited,0,0,,242.96,56633.74,137596.23,5798,Sultanpur Lodhi,Kapurthala,00207,exact_tehsil_block,1.0
+Ludhiana,Raikot,Over-Exploited,0,0,,194.65,123365.4,240136.75,7749,Raikot (1),Ludhiana,00229,exact_tehsil_block,1.0
+Ludhiana,Raikot,Over-Exploited,0,0,,194.65,123365.4,240136.75,4435,Raikot (2),Ludhiana,00229,exact_tehsil_block,1.0
+Ludhiana,Pakhowal,Over-Exploited,0,0,,194.65,123365.4,240136.75,0,Ludhiana (West) (1),Ludhiana,00228,exact_tehsil_block,1.0
+Ludhiana,Pakhowal,Over-Exploited,0,0,,194.65,123365.4,240136.75,3441,Ludhiana (West) (2),Ludhiana,00228,exact_tehsil_block,1.0
+Ludhiana,Dehlon,Over-Exploited,0,0,,194.65,123365.4,240136.75,0,Ludhiana (West) (1),Ludhiana,00228,exact_tehsil_block,1.0
+Ludhiana,Dehlon,Over-Exploited,0,0,,194.65,123365.4,240136.75,3441,Ludhiana (West) (2),Ludhiana,00228,exact_tehsil_block,1.0
+Ludhiana,Samrala,Over-Exploited,0,0,,194.65,123365.4,240136.75,5328,Samrala (1),Ludhiana,00224,exact_tehsil_block,1.0
+Ludhiana,Samrala,Over-Exploited,0,0,,194.65,123365.4,240136.75,3458,Samrala (2),Ludhiana,00224,exact_tehsil_block,1.0
+Ludhiana,Machhiwara,Over-Exploited,0,0,,194.65,123365.4,240136.75,5328,Samrala (1),Ludhiana,00224,exact_tehsil_block,1.0
+Ludhiana,Machhiwara,Over-Exploited,0,0,,194.65,123365.4,240136.75,3458,Samrala (2),Ludhiana,00224,exact_tehsil_block,1.0
+Ludhiana,Ludhiana-2,Over-Exploited,0,0,,194.65,123365.4,240136.75,0,Ludhiana (West) (1),Ludhiana,00228,exact_tehsil_block,1.0
+Ludhiana,Ludhiana-2,Over-Exploited,0,0,,194.65,123365.4,240136.75,3441,Ludhiana (West) (2),Ludhiana,00228,exact_tehsil_block,1.0
+Ludhiana,Jagraon,Over-Exploited,0,0,,194.65,123365.4,240136.75,5611,Jagraon (1),Ludhiana,00230,exact_tehsil_block,1.0
+Ludhiana,Jagraon,Over-Exploited,0,0,,194.65,123365.4,240136.75,5780,Jagraon (2),Ludhiana,00230,exact_tehsil_block,1.0
+Ludhiana,Jagraon,Over-Exploited,0,0,,194.65,123365.4,240136.75,2347,Jagraon (3),Ludhiana,00230,exact_tehsil_block,1.0
+Ludhiana,Sudhar,Over-Exploited,0,0,,194.65,123365.4,240136.75,7749,Raikot (1),Ludhiana,00229,exact_tehsil_block,1.0
+Ludhiana,Sudhar,Over-Exploited,0,0,,194.65,123365.4,240136.75,4435,Raikot (2),Ludhiana,00229,exact_tehsil_block,1.0
+Ludhiana,Ludhiana-1,Over-Exploited,0,0,,194.65,123365.4,240136.75,1486,Ludhiana (East) (1),Ludhiana,00227,exact_tehsil_block,1.0
+Ludhiana,Ludhiana-1,Over-Exploited,0,0,,194.65,123365.4,240136.75,3442,Ludhiana (East) (2),Ludhiana,00227,exact_tehsil_block,1.0
+Ludhiana,Sidhwan Bet,Over-Exploited,0,0,,194.65,123365.4,240136.75,5611,Jagraon (1),Ludhiana,00230,exact_tehsil_block,1.0
+Ludhiana,Sidhwan Bet,Over-Exploited,0,0,,194.65,123365.4,240136.75,5780,Jagraon (2),Ludhiana,00230,exact_tehsil_block,1.0
+Ludhiana,Sidhwan Bet,Over-Exploited,0,0,,194.65,123365.4,240136.75,2347,Jagraon (3),Ludhiana,00230,exact_tehsil_block,1.0
+Ludhiana,Maloud,Over-Exploited,0,0,,194.65,123365.4,240136.75,1666,Payal (1),Ludhiana,00226,exact_tehsil_block,1.0
+Ludhiana,Maloud,Over-Exploited,0,0,,194.65,123365.4,240136.75,7750,Payal (2),Ludhiana,00226,exact_tehsil_block,1.0
+Ludhiana,Khanna,Over-Exploited,0,0,,194.65,123365.4,240136.75,2957,Khanna,Ludhiana,00225,exact_tehsil_block,1.0
+Ludhiana,Ludhiana City,Over-Exploited,0,0,,194.65,123365.4,240136.75,1486,Ludhiana (East) (1),Ludhiana,00227,exact_tehsil_block,1.0
+Ludhiana,Ludhiana City,Over-Exploited,0,0,,194.65,123365.4,240136.75,3442,Ludhiana (East) (2),Ludhiana,00227,exact_tehsil_block,1.0
+Ludhiana,Doraha,Over-Exploited,0,0,,194.65,123365.4,240136.75,1666,Payal (1),Ludhiana,00226,exact_tehsil_block,1.0
+Ludhiana,Doraha,Over-Exploited,0,0,,194.65,123365.4,240136.75,7750,Payal (2),Ludhiana,00226,exact_tehsil_block,1.0
+Malerkotla,Malerkotla-1,Over-Exploited,0,0,,301.93,19433.77,58676.84,3588,Malerkotla (1),Sangrur,00269,exact_tehsil_block,1.0
+Malerkotla,Malerkotla-1,Over-Exploited,0,0,,301.93,19433.77,58676.84,3589,Malerkotla (2),Sangrur,00269,exact_tehsil_block,1.0
+Malerkotla,Malerkotla-2,Over-Exploited,0,0,,301.93,19433.77,58676.84,3588,Malerkotla (1),Sangrur,00269,exact_tehsil_block,1.0
+Malerkotla,Malerkotla-2,Over-Exploited,0,0,,301.93,19433.77,58676.84,3589,Malerkotla (2),Sangrur,00269,exact_tehsil_block,1.0
+Mansa,Sardulgarh,Semi-Critical,0,1,77.24,108.71,71848.03,78105.53,5413,Sardulgarh (1),Mansa,00247,exact_tehsil_block,1.0
+Mansa,Sardulgarh,Semi-Critical,0,0,,108.71,71848.03,78105.53,2506,Sardulgarh (2),Mansa,00247,exact_tehsil_block,1.0
+Mansa,Budhlada,Critical,0,1,98.15,108.71,71848.03,78105.53,1059,Budhlada,Mansa,00248,exact_tehsil_block,1.0
+Mansa,Bhikhi,Over-Exploited,0,0,,108.71,71848.03,78105.53,3704,Mansa (1),Mansa,00249,exact_tehsil_block,1.0
+Mansa,Bhikhi,Over-Exploited,0,0,,108.71,71848.03,78105.53,847,Mansa (2),Mansa,00249,exact_tehsil_block,1.0
+Mansa,Mansa,Over-Exploited,0,0,,108.71,71848.03,78105.53,3704,Mansa (1),Mansa,00249,exact_tehsil_block,1.0
+Mansa,Mansa,Over-Exploited,0,0,,108.71,71848.03,78105.53,847,Mansa (2),Mansa,00249,exact_tehsil_block,1.0
+Moga,Nihal Singh Wala,Over-Exploited,0,0,,233.09,70072.86,163329.59,4298,Nihal Singhwala,Moga,00231,exact_tehsil_block,1.0
+Moga,Moga-1,Over-Exploited,0,0,,233.09,70072.86,163329.59,3149,Moga (1),Moga,00233,exact_tehsil_block,1.0
+Moga,Moga-1,Over-Exploited,0,0,,233.09,70072.86,163329.59,3876,Moga (2),Moga,00233,exact_tehsil_block,1.0
+Moga,Moga-1,Over-Exploited,0,0,,233.09,70072.86,163329.59,3877,Moga (3),Moga,00233,exact_tehsil_block,1.0
+Moga,Kot Ise Khan At Dharamkot,Over-Exploited,0,0,,233.09,70072.86,163329.59,3149,Moga (1),Moga,00233,exact_tehsil_block,1.0
+Moga,Kot Ise Khan At Dharamkot,Over-Exploited,0,0,,233.09,70072.86,163329.59,3876,Moga (2),Moga,00233,exact_tehsil_block,1.0
+Moga,Kot Ise Khan At Dharamkot,Over-Exploited,0,0,,233.09,70072.86,163329.59,3877,Moga (3),Moga,00233,exact_tehsil_block,1.0
+Moga,Moga-2,Over-Exploited,0,0,,233.09,70072.86,163329.59,3149,Moga (1),Moga,00233,exact_tehsil_block,1.0
+Moga,Moga-2,Over-Exploited,0,0,,233.09,70072.86,163329.59,3876,Moga (2),Moga,00233,exact_tehsil_block,1.0
+Moga,Moga-2,Over-Exploited,0,0,,233.09,70072.86,163329.59,3877,Moga (3),Moga,00233,exact_tehsil_block,1.0
+Moga,Bagha Purana,Over-Exploited,0,0,,233.09,70072.86,163329.59,379,Bagha Purana,Moga,00232,exact_tehsil_block,1.0
+Pathankot,Narot Jaimal Singh,Semi-Critical,0,0,,41.05,43294.2,17773.52,6959,Pathankot (1),Pathankot,00201,exact_tehsil_block,1.0
+Pathankot,Narot Jaimal Singh,Semi-Critical,0,0,,41.05,43294.2,17773.52,6956,Pathankot (2),Pathankot,00201,exact_tehsil_block,1.0
+Pathankot,Narot Jaimal Singh,Semi-Critical,0,0,,41.05,43294.2,17773.52,6958,Pathankot (3),Pathankot,00201,exact_tehsil_block,1.0
+Pathankot,Narot Jaimal Singh,Semi-Critical,0,0,,41.05,43294.2,17773.52,6960,Pathankot (4),Pathankot,00201,exact_tehsil_block,1.0
+Pathankot,Bamial,Semi-Critical,0,0,,41.05,43294.2,17773.52,6959,Pathankot (1),Pathankot,00201,exact_tehsil_block,1.0
+Pathankot,Bamial,Semi-Critical,0,0,,41.05,43294.2,17773.52,6956,Pathankot (2),Pathankot,00201,exact_tehsil_block,1.0
+Pathankot,Bamial,Semi-Critical,0,0,,41.05,43294.2,17773.52,6958,Pathankot (3),Pathankot,00201,exact_tehsil_block,1.0
+Pathankot,Bamial,Semi-Critical,0,0,,41.05,43294.2,17773.52,6960,Pathankot (4),Pathankot,00201,exact_tehsil_block,1.0
+Patiala,Nabha,Over-Exploited,0,0,,208.53,90645.7,189026.55,4042,Nabha,Patiala,00252,exact_tehsil_block,1.0
+Patiala,Ghanaur,Over-Exploited,0,0,,208.53,90645.7,189026.55,5002,Rajpura (1),Patiala,00254,exact_tehsil_block,1.0
+Patiala,Ghanaur,Over-Exploited,0,0,,208.53,90645.7,189026.55,1913,Rajpura (2),Patiala,00254,exact_tehsil_block,1.0
+Patiala,Patiala,Over-Exploited,0,0,,208.53,90645.7,189026.55,891,Patiala (1),Patiala,00253,exact_tehsil_block,1.0
+Patiala,Patiala,Over-Exploited,0,0,,208.53,90645.7,189026.55,4620,Patiala (2),Patiala,00253,exact_tehsil_block,1.0
+Patiala,Patiala,Over-Exploited,0,0,,208.53,90645.7,189026.55,5379,Patiala (3),Patiala,00253,exact_tehsil_block,1.0
+Patiala,Shambu Kalan,Over-Exploited,0,0,,208.53,90645.7,189026.55,5002,Rajpura (1),Patiala,00254,exact_tehsil_block,1.0
+Patiala,Shambu Kalan,Over-Exploited,0,0,,208.53,90645.7,189026.55,1913,Rajpura (2),Patiala,00254,exact_tehsil_block,1.0
+Patiala,Sanaur,Over-Exploited,0,0,,208.53,90645.7,189026.55,891,Patiala (1),Patiala,00253,exact_tehsil_block,1.0
+Patiala,Sanaur,Over-Exploited,0,0,,208.53,90645.7,189026.55,4620,Patiala (2),Patiala,00253,exact_tehsil_block,1.0
+Patiala,Sanaur,Over-Exploited,0,0,,208.53,90645.7,189026.55,5379,Patiala (3),Patiala,00253,exact_tehsil_block,1.0
+Patiala,Rajpura,Over-Exploited,0,0,,208.53,90645.7,189026.55,5002,Rajpura (1),Patiala,00254,exact_tehsil_block,1.0
+Patiala,Rajpura,Over-Exploited,0,0,,208.53,90645.7,189026.55,1913,Rajpura (2),Patiala,00254,exact_tehsil_block,1.0
+Patiala,Patran,Over-Exploited,0,0,,208.53,90645.7,189026.55,4628,Patran,Patiala,00251,exact_tehsil_block,1.0
+Patiala,Bhunarheri,Over-Exploited,0,0,,208.53,90645.7,189026.55,891,Patiala (1),Patiala,00253,exact_tehsil_block,1.0
+Patiala,Bhunarheri,Over-Exploited,0,0,,208.53,90645.7,189026.55,4620,Patiala (2),Patiala,00253,exact_tehsil_block,1.0
+Patiala,Bhunarheri,Over-Exploited,0,0,,208.53,90645.7,189026.55,5379,Patiala (3),Patiala,00253,exact_tehsil_block,1.0
+Patiala,Samana,Over-Exploited,0,0,,208.53,90645.7,189026.55,5315,Samana,Patiala,00250,exact_tehsil_block,1.0
+Rupnagar,Anandpur Sahib,Semi-Critical,0,0,,92.8,39343.06,36509.16,174,Anandpur Sahib (1),Rupnagar,00262,exact_tehsil_block,1.0
+Rupnagar,Anandpur Sahib,Semi-Critical,0,0,,92.8,39343.06,36509.16,4359,Anandpur Sahib (2),Rupnagar,00262,exact_tehsil_block,1.0
+Rupnagar,Morinda,Over-Exploited,0,0,,92.8,39343.06,36509.16,1134,Chamkaur Sahib (1),Rupnagar,00265,exact_tehsil_block,1.0
+Rupnagar,Morinda,Over-Exploited,0,0,,92.8,39343.06,36509.16,3924,Chamkaur Sahib (2),Rupnagar,00265,exact_tehsil_block,1.0
+Rupnagar,Chamkaur Sahib,Over-Exploited,0,0,,92.8,39343.06,36509.16,1134,Chamkaur Sahib (1),Rupnagar,00265,exact_tehsil_block,1.0
+Rupnagar,Chamkaur Sahib,Over-Exploited,0,0,,92.8,39343.06,36509.16,3924,Chamkaur Sahib (2),Rupnagar,00265,exact_tehsil_block,1.0
+Sas Nagar,Majri,Semi-Critical,0,0,,116.9,20385.37,23831.21,6953,Kharar,Sahibzada Ajit Singh Nagar,00266,exact_tehsil_block,1.0
+Sas Nagar,Kharar,Critical,0,0,,116.9,20385.37,23831.21,6953,Kharar,Sahibzada Ajit Singh Nagar,00266,exact_tehsil_block,1.0
+Sas Nagar,Derabassi,Over-Exploited,0,0,,116.9,20385.37,23831.21,6955,Dera Bassi,Sahibzada Ajit Singh Nagar,00268,exact_tehsil_block,1.0
+Sbs Nagar,Saroya,Semi-Critical,0,1,85.36,115.21,49073.41,56537.87,434,Balachaur (1),Shahid Bhagat Singh Nagar,00219,exact_tehsil_block,1.0
+Sbs Nagar,Saroya,Semi-Critical,0,0,,115.21,49073.41,56537.87,5420,Balachaur (2),Shahid Bhagat Singh Nagar,00219,exact_tehsil_block,1.0
+Sbs Nagar,Aur,Critical,1,0,90.84,115.21,49073.41,56537.87,4254,Nawanshahr (1),Shahid Bhagat Singh Nagar,00218,exact_tehsil_block,1.0
+Sbs Nagar,Aur,Critical,0,0,,115.21,49073.41,56537.87,502,Nawanshahr (2),Shahid Bhagat Singh Nagar,00218,exact_tehsil_block,1.0
+Sbs Nagar,Aur,Critical,0,0,,115.21,49073.41,56537.87,310,Nawanshahr (3),Shahid Bhagat Singh Nagar,00218,exact_tehsil_block,1.0
+Sbs Nagar,Banga,Over-Exploited,0,0,,115.21,49073.41,56537.87,4254,Nawanshahr (1),Shahid Bhagat Singh Nagar,00218,exact_tehsil_block,1.0
+Sbs Nagar,Banga,Over-Exploited,0,0,,115.21,49073.41,56537.87,502,Nawanshahr (2),Shahid Bhagat Singh Nagar,00218,exact_tehsil_block,1.0
+Sbs Nagar,Banga,Over-Exploited,0,0,,115.21,49073.41,56537.87,310,Nawanshahr (3),Shahid Bhagat Singh Nagar,00218,exact_tehsil_block,1.0
+Sbs Nagar,Balachaur,Semi-Critical,0,0,,115.21,49073.41,56537.87,434,Balachaur (1),Shahid Bhagat Singh Nagar,00219,exact_tehsil_block,1.0
+Sbs Nagar,Balachaur,Semi-Critical,0,0,,115.21,49073.41,56537.87,5420,Balachaur (2),Shahid Bhagat Singh Nagar,00219,exact_tehsil_block,1.0
+Sbs Nagar,Nawan Shahr,Over-Exploited,0,0,,115.21,49073.41,56537.87,4254,Nawanshahr (1),Shahid Bhagat Singh Nagar,00218,exact_tehsil_block,1.0
+Sbs Nagar,Nawan Shahr,Over-Exploited,0,0,,115.21,49073.41,56537.87,502,Nawanshahr (2),Shahid Bhagat Singh Nagar,00218,exact_tehsil_block,1.0
+Sbs Nagar,Nawan Shahr,Over-Exploited,0,0,,115.21,49073.41,56537.87,310,Nawanshahr (3),Shahid Bhagat Singh Nagar,00218,exact_tehsil_block,1.0
+Sangrur,Sangrur,Over-Exploited,0,0,,309.99,63227.66,195997.9,5363,Sangrur,Sangrur,00271,exact_tehsil_block,1.0
+Sangrur,Lehra Gaga,Over-Exploited,0,0,,309.99,63227.66,195997.9,3405,Lehra,Sangrur,00273,exact_tehsil_block,1.0
+Sangrur,Andana,Over-Exploited,0,0,,309.99,63227.66,195997.9,183,Moonak,Sangrur,00274,exact_tehsil_block,1.0
+Sangrur,Bhawanigarh,Over-Exploited,0,0,,309.99,63227.66,195997.9,5363,Sangrur,Sangrur,00271,exact_tehsil_block,1.0
+Sangrur,Dhuri,Over-Exploited,0,0,,309.99,63227.66,195997.9,1622,Dhuri (1),Sangrur,00270,exact_tehsil_block,1.0
+Sangrur,Dhuri,Over-Exploited,0,0,,309.99,63227.66,195997.9,5561,Dhuri (2),Sangrur,00270,exact_tehsil_block,1.0
+Sangrur,Dirba,Over-Exploited,0,0,,309.99,63227.66,195997.9,5806,Sunam,Sangrur,00272,exact_tehsil_block,1.0
+Sangrur,Sunam,Over-Exploited,0,0,,309.99,63227.66,195997.9,5806,Sunam,Sangrur,00272,exact_tehsil_block,1.0
+Sangrur,Sher Pur,Over-Exploited,0,0,,309.99,63227.66,195997.9,1622,Dhuri (1),Sangrur,00270,exact_tehsil_block,1.0
+Sangrur,Sher Pur,Over-Exploited,0,0,,309.99,63227.66,195997.9,5561,Dhuri (2),Sangrur,00270,exact_tehsil_block,1.0
+Tarn Taran,Tarn Taran,Over-Exploited,0,0,,202.49,65592.76,132817.11,6962,Tarn Taran (1),Tarn Taran,00259,exact_tehsil_block,1.0
+Tarn Taran,Tarn Taran,Over-Exploited,0,0,,202.49,65592.76,132817.11,6965,Tarn Taran (2),Tarn Taran,00259,exact_tehsil_block,1.0
+Tarn Taran,Tarn Taran,Over-Exploited,0,0,,202.49,65592.76,132817.11,6963,Tarn Taran (3),Tarn Taran,00259,exact_tehsil_block,1.0
+Tarn Taran,Gandiwind Tatla,Over-Exploited,0,0,,202.49,65592.76,132817.11,6962,Tarn Taran (1),Tarn Taran,00259,exact_tehsil_block,1.0
+Tarn Taran,Gandiwind Tatla,Over-Exploited,0,0,,202.49,65592.76,132817.11,6965,Tarn Taran (2),Tarn Taran,00259,exact_tehsil_block,1.0
+Tarn Taran,Gandiwind Tatla,Over-Exploited,0,0,,202.49,65592.76,132817.11,6963,Tarn Taran (3),Tarn Taran,00259,exact_tehsil_block,1.0
+Tarn Taran,Naushera Pannuan,Over-Exploited,0,0,,202.49,65592.76,132817.11,6962,Tarn Taran (1),Tarn Taran,00259,exact_tehsil_block,1.0
+Tarn Taran,Naushera Pannuan,Over-Exploited,0,0,,202.49,65592.76,132817.11,6965,Tarn Taran (2),Tarn Taran,00259,exact_tehsil_block,1.0
+Tarn Taran,Naushera Pannuan,Over-Exploited,0,0,,202.49,65592.76,132817.11,6963,Tarn Taran (3),Tarn Taran,00259,exact_tehsil_block,1.0
+Tarn Taran,Chohla Sahib,Over-Exploited,0,0,,202.49,65592.76,132817.11,6964,Khadur Sahib,Tarn Taran,00261,exact_tehsil_block,1.0
+Tarn Taran,Khadur Sahib,Over-Exploited,0,0,,202.49,65592.76,132817.11,6964,Khadur Sahib,Tarn Taran,00261,exact_tehsil_block,1.0
+Tarn Taran,Valtoha,Over-Exploited,0,0,,202.49,65592.76,132817.11,6968,Patti (1),Tarn Taran,00260,exact_tehsil_block,1.0
+Tarn Taran,Valtoha,Over-Exploited,0,0,,202.49,65592.76,132817.11,6966,Patti (2),Tarn Taran,00260,exact_tehsil_block,1.0
+Tarn Taran,Valtoha,Over-Exploited,0,0,,202.49,65592.76,132817.11,6961,Patti (3),Tarn Taran,00260,exact_tehsil_block,1.0
+Tarn Taran,Bhikhiwind,Over-Exploited,0,0,,202.49,65592.76,132817.11,6968,Patti (1),Tarn Taran,00260,exact_tehsil_block,1.0
+Tarn Taran,Bhikhiwind,Over-Exploited,0,0,,202.49,65592.76,132817.11,6966,Patti (2),Tarn Taran,00260,exact_tehsil_block,1.0
+Tarn Taran,Bhikhiwind,Over-Exploited,0,0,,202.49,65592.76,132817.11,6961,Patti (3),Tarn Taran,00260,exact_tehsil_block,1.0
+Tarn Taran,Patti,Over-Exploited,0,0,,202.49,65592.76,132817.11,6968,Patti (1),Tarn Taran,00260,exact_tehsil_block,1.0
+Tarn Taran,Patti,Over-Exploited,0,0,,202.49,65592.76,132817.11,6966,Patti (2),Tarn Taran,00260,exact_tehsil_block,1.0
+Tarn Taran,Patti,Over-Exploited,0,0,,202.49,65592.76,132817.11,6961,Patti (3),Tarn Taran,00260,exact_tehsil_block,1.0
+Sahibzada Ajit Singh Nagar,SAS Nagar (Mohali),Safe,0,0,,116.9,20385.37,23831.21,6954,SAS Nagar (Mohali),Sahibzada Ajit Singh Nagar,00267,remaining_safe_block,1.0
+Sri Muktsar Sahib,Gidderbaha,Safe,0,0,,27.81,96264.14,26773.68,3148,Gidderbaha,Sri Muktsar Sahib,00240,remaining_safe_block,1.0
+Rupnagar,Rup Nagar,Safe,0,0,,92.8,39343.06,36509.16,5197,Rup Nagar,Rupnagar,00264,remaining_safe_block,1.0
+Fazilka,Abohar (1),Safe,0,0,,65.18,66186.63,43141.14,6949,Abohar (1),Fazilka,00238,remaining_safe_block,1.0
+Sri Muktsar Sahib,Malout (1),Safe,0,0,,27.81,96264.14,26773.68,3606,Malout (1),Sri Muktsar Sahib,00239,remaining_safe_block,1.0
+Firozpur,Jalalabad (1),Safe,0,0,,108.86,125528.76,136651.96,2087,Jalalabad (1),Firozpur,00236,remaining_safe_block,1.0
+Sri Muktsar Sahib,Malout (2),Safe,0,0,,27.81,96264.14,26773.68,3370,Malout (2),Sri Muktsar Sahib,00239,remaining_safe_block,1.0
+Sri Muktsar Sahib,Muktsar,Safe,0,0,,27.81,96264.14,26773.68,3965,Muktsar,Sri Muktsar Sahib,00241,remaining_safe_block,1.0
+Pathankot,Dhar Kalan,Safe,0,0,,41.05,43294.2,17773.52,6957,Dhar Kalan,Pathankot,00200,remaining_safe_block,1.0
+Fazilka,Abohar (2),Safe,0,0,,65.18,66186.63,43141.14,6951,Abohar (2),Fazilka,00238,remaining_safe_block,1.0

@@ -1,0 +1,142 @@
+block_uid,cgwb_unit_name,gw_category_2025,canal_rehab_dummy,gw_deteriorated_24_25,stage_2025_unit_pct,dist_stage_of_extraction_pct,dist_extractable_gw_ham,dist_extraction_total_ham,stage_of_extraction_pct,is_over_exploited
+0,Pakhowal,Over-Exploited,0,0,,194.65,123365.4,240136.75,194.65,1
+1059,Budhlada,Critical,0,1,98.15,108.71,71848.03,78105.53,98.15,0
+1134,Morinda,Over-Exploited,0,0,,92.8,39343.06,36509.16,92.8,1
+1341,Chogawan,Over-Exploited,0,0,,160.33,124711.65,199943.98,160.33,1
+1464,Dasuya,Over-Exploited,0,0,,124.81,80412.83,100362.62,124.81,1
+1486,Ludhiana-1,Over-Exploited,0,0,,194.65,123365.4,240136.75,194.65,1
+1513,Dera Baba Nanak,Over-Exploited,0,0,,121.14,136765.79,165672.55,121.14,1
+152,Amloh,Over-Exploited,0,0,,182.13,35756.99,65125.37,182.13,1
+1585,Kahnuwan,Over-Exploited,0,0,,121.14,136765.79,165672.55,121.14,1
+16,Jalandhar East,Over-Exploited,0,0,,281.17,86196.69,242359.13,281.17,1
+1609,Dhilwan,Over-Exploited,0,0,,242.96,56633.74,137596.23,242.96,1
+1622,Dhuri,Over-Exploited,0,0,,309.99,63227.66,195997.9,309.99,1
+1637,Kahnuwan,Over-Exploited,0,0,,121.14,136765.79,165672.55,121.14,1
+1666,Maloud,Over-Exploited,0,0,,194.65,123365.4,240136.75,194.65,1
+174,Anandpur Sahib,Semi-Critical,0,0,,92.8,39343.06,36509.16,92.8,0
+1762,Kot Kapura,Over-Exploited,1,0,93.1,119.22,43046.68,51318.27,93.1,1
+1770,Fatehgarh Churian,Over-Exploited,0,0,,121.14,136765.79,165672.55,121.14,1
+1783,Ghall Khurd,Over-Exploited,0,0,,108.86,125528.76,136651.96,108.86,1
+183,Andana,Over-Exploited,0,0,,309.99,63227.66,195997.9,309.99,1
+1876,Garh Shankar,Over-Exploited,0,0,,124.81,80412.83,100362.62,124.81,1
+1911,Ghall Khurd,Over-Exploited,1,0,99.85,108.86,125528.76,136651.96,99.85,1
+1913,Ghanaur,Over-Exploited,0,0,,208.53,90645.7,189026.55,208.53,1
+2079,Kahnuwan,Over-Exploited,0,0,,121.14,136765.79,165672.55,121.14,1
+2087,Jalalabad (1),Safe,0,0,,108.86,125528.76,136651.96,108.86,0
+2107,Mukerian,Over-Exploited,0,0,,124.81,80412.83,100362.62,124.81,1
+2166,Chogawan,Over-Exploited,0,0,,160.33,124711.65,199943.98,160.33,1
+2245,Hoshiarpur-1,Over-Exploited,0,1,94.195,124.81,80412.83,100362.62,94.195,1
+2246,Hoshiarpur-1,Over-Exploited,0,0,,124.81,80412.83,100362.62,124.81,1
+2347,Jagraon,Over-Exploited,0,0,,194.65,123365.4,240136.75,194.65,1
+2388,Jalandhar East,Over-Exploited,0,0,,281.17,86196.69,242359.13,281.17,1
+2437,Majitha,Over-Exploited,0,0,,160.33,124711.65,199943.98,160.33,1
+2506,Sardulgarh,Semi-Critical,0,0,,108.71,71848.03,78105.53,108.71,0
+2580,Kahnuwan,Over-Exploited,0,0,,121.14,136765.79,165672.55,121.14,1
+2615,Kahnuwan,Over-Exploited,0,0,,121.14,136765.79,165672.55,121.14,1
+2749,Dhilwan,Over-Exploited,0,0,,242.96,56633.74,137596.23,242.96,1
+2935,Khamanon,Over-Exploited,0,0,,182.13,35756.99,65125.37,182.13,1
+2957,Khanna,Over-Exploited,0,0,,194.65,123365.4,240136.75,194.65,1
+2996,Sirhind,Over-Exploited,0,0,,182.13,35756.99,65125.37,182.13,1
+310,Banga,Over-Exploited,0,0,,115.21,49073.41,56537.87,115.21,1
+3148,Gidderbaha,Safe,0,0,,27.81,96264.14,26773.68,27.81,0
+3149,Moga-1,Over-Exploited,0,0,,233.09,70072.86,163329.59,233.09,1
+3174,Jaiton,Over-Exploited,0,0,,119.22,43046.68,51318.27,119.22,1
+3370,Malout (2),Safe,0,0,,27.81,96264.14,26773.68,27.81,0
+3405,Lehra Gaga,Over-Exploited,0,0,,309.99,63227.66,195997.9,309.99,1
+3432,Lohian,Over-Exploited,0,0,,281.17,86196.69,242359.13,281.17,1
+3441,Pakhowal,Over-Exploited,0,0,,194.65,123365.4,240136.75,194.65,1
+3442,Ludhiana-1,Over-Exploited,0,0,,194.65,123365.4,240136.75,194.65,1
+3458,Samrala,Over-Exploited,0,0,,194.65,123365.4,240136.75,194.65,1
+3532,Garh Shankar,Over-Exploited,0,0,,124.81,80412.83,100362.62,124.81,1
+3566,Majitha,Over-Exploited,0,0,,160.33,124711.65,199943.98,160.33,1
+3574,Zira,Over-Exploited,0,1,77.85,108.86,125528.76,136651.96,77.85,1
+3588,Malerkotla-1,Over-Exploited,0,0,,301.93,19433.77,58676.84,301.93,1
+3589,Malerkotla-1,Over-Exploited,0,0,,301.93,19433.77,58676.84,301.93,1
+3606,Malout (1),Safe,0,0,,27.81,96264.14,26773.68,27.81,0
+3615,Ghall Khurd,Over-Exploited,0,0,,108.86,125528.76,136651.96,108.86,1
+3704,Bhikhi,Over-Exploited,0,0,,108.71,71848.03,78105.53,108.71,1
+3777,Maur,Over-Exploited,0,1,71.85,128.04,123264.31,157825.23,71.85,1
+379,Bagha Purana,Over-Exploited,0,0,,233.09,70072.86,163329.59,233.09,1
+3876,Moga-1,Over-Exploited,0,0,,233.09,70072.86,163329.59,233.09,1
+3877,Moga-1,Over-Exploited,0,0,,233.09,70072.86,163329.59,233.09,1
+3924,Morinda,Over-Exploited,0,0,,92.8,39343.06,36509.16,92.8,1
+3960,Mukerian,Over-Exploited,0,0,,124.81,80412.83,100362.62,124.81,1
+3965,Muktsar,Safe,0,0,,27.81,96264.14,26773.68,27.81,0
+4042,Nabha,Over-Exploited,0,0,,208.53,90645.7,189026.55,208.53,1
+4045,Nadala,Over-Exploited,0,0,,242.96,56633.74,137596.23,242.96,1
+4102,Nakodar,Over-Exploited,0,0,,281.17,86196.69,242359.13,281.17,1
+4221,Goniana Mandi,Over-Exploited,0,0,,128.04,123264.31,157825.23,128.04,1
+4254,Banga,Over-Exploited,1,0,90.84,115.21,49073.41,56537.87,90.84,1
+4298,Nihal Singh Wala,Over-Exploited,0,0,,233.09,70072.86,163329.59,233.09,1
+434,Saroya,Semi-Critical,0,1,85.36,115.21,49073.41,56537.87,85.36,0
+4357,Nur Mahal,Over-Exploited,0,0,,281.17,86196.69,242359.13,281.17,1
+4359,Anandpur Sahib,Semi-Critical,0,0,,92.8,39343.06,36509.16,92.8,0
+4435,Raikot,Over-Exploited,0,0,,194.65,123365.4,240136.75,194.65,1
+4620,Patiala,Over-Exploited,0,0,,208.53,90645.7,189026.55,208.53,1
+4628,Patran,Over-Exploited,0,0,,208.53,90645.7,189026.55,208.53,1
+4724,Phagwara,Over-Exploited,0,0,,242.96,56633.74,137596.23,242.96,1
+4733,Nur Mahal,Over-Exploited,0,0,,281.17,86196.69,242359.13,281.17,1
+4740,Phul,Over-Exploited,0,0,,128.04,123264.31,157825.23,128.04,1
+4895,Fatehgarh Churian,Over-Exploited,0,0,,121.14,136765.79,165672.55,121.14,1
+5002,Ghanaur,Over-Exploited,0,0,,208.53,90645.7,189026.55,208.53,1
+502,Banga,Over-Exploited,0,0,,115.21,49073.41,56537.87,115.21,1
+5067,Phul,Over-Exploited,0,0,,128.04,123264.31,157825.23,128.04,1
+51,Chogawan,Over-Exploited,0,0,,160.33,124711.65,199943.98,160.33,1
+5138,Tarsikka,Over-Exploited,0,0,,160.33,124711.65,199943.98,160.33,1
+5197,Rup Nagar,Safe,0,0,,92.8,39343.06,36509.16,92.8,0
+5217,Nur Mahal,Over-Exploited,0,0,,281.17,86196.69,242359.13,281.17,1
+5315,Samana,Over-Exploited,0,0,,208.53,90645.7,189026.55,208.53,1
+5328,Samrala,Over-Exploited,0,0,,194.65,123365.4,240136.75,194.65,1
+5351,Goniana Mandi,Over-Exploited,0,0,,128.04,123264.31,157825.23,128.04,1
+5363,Sangrur,Over-Exploited,0,0,,309.99,63227.66,195997.9,309.99,1
+5379,Patiala,Over-Exploited,0,0,,208.53,90645.7,189026.55,208.53,1
+5413,Sardulgarh,Semi-Critical,0,1,77.24,108.71,71848.03,78105.53,77.24,0
+5420,Saroya,Semi-Critical,0,0,,115.21,49073.41,56537.87,115.21,0
+5512,Lohian,Over-Exploited,0,0,,281.17,86196.69,242359.13,281.17,1
+5561,Dhuri,Over-Exploited,0,0,,309.99,63227.66,195997.9,309.99,1
+5593,Fatehgarh Churian,Over-Exploited,1,0,99.3,121.14,136765.79,165672.55,99.3,1
+5611,Jagraon,Over-Exploited,0,0,,194.65,123365.4,240136.75,194.65,1
+5670,Sirhind,Over-Exploited,0,0,,182.13,35756.99,65125.37,182.13,1
+5780,Jagraon,Over-Exploited,0,0,,194.65,123365.4,240136.75,194.65,1
+5798,Sultanpur Lodhi,Over-Exploited,0,0,,242.96,56633.74,137596.23,242.96,1
+5806,Dirba,Over-Exploited,0,0,,309.99,63227.66,195997.9,309.99,1
+5880,Maur,Over-Exploited,0,0,,128.04,123264.31,157825.23,128.04,1
+5881,Mukerian,Over-Exploited,0,0,,124.81,80412.83,100362.62,124.81,1
+5893,Dasuya,Over-Exploited,0,0,,124.81,80412.83,100362.62,124.81,1
+5931,Tarsikka,Over-Exploited,0,0,,160.33,124711.65,199943.98,160.33,1
+6347,Attari,Over-Exploited,0,0,,160.33,124711.65,199943.98,160.33,1
+6484,Zira,Over-Exploited,0,0,,108.86,125528.76,136651.96,108.86,1
+653,Bassi Pathanan,Over-Exploited,0,0,,182.13,35756.99,65125.37,182.13,1
+660,Fatehgarh Churian,Over-Exploited,0,0,,121.14,136765.79,165672.55,121.14,1
+664,Goniana Mandi,Over-Exploited,1,1,79.345,128.04,123264.31,157825.23,79.345,1
+6946,Sehna,Over-Exploited,0,0,,219.36,48893.01,107249.28,219.36,1
+6947,Barnala,Over-Exploited,0,0,,219.36,48893.01,107249.28,219.36,1
+6948,Barnala,Over-Exploited,0,0,,219.36,48893.01,107249.28,219.36,1
+6949,Abohar (1),Safe,0,0,,65.18,66186.63,43141.14,65.18,0
+6950,Arniwala Sheikh Subanpur,Semi-Critical,0,0,,65.18,66186.63,43141.14,65.18,0
+6951,Abohar (2),Safe,0,0,,65.18,66186.63,43141.14,65.18,0
+6952,Jalalabad,Over-Exploited,0,0,,65.18,66186.63,43141.14,65.18,1
+6953,Kharar,Critical,0,0,,116.9,20385.37,23831.21,116.9,0
+6954,SAS Nagar (Mohali),Safe,0,0,,116.9,20385.37,23831.21,116.9,0
+6955,Derabassi,Over-Exploited,0,0,,116.9,20385.37,23831.21,116.9,1
+6956,Narot Jaimal Singh,Semi-Critical,0,0,,41.05,43294.2,17773.52,41.05,0
+6957,Dhar Kalan,Safe,0,0,,41.05,43294.2,17773.52,41.05,0
+6958,Narot Jaimal Singh,Semi-Critical,0,0,,41.05,43294.2,17773.52,41.05,0
+6959,Narot Jaimal Singh,Semi-Critical,0,0,,41.05,43294.2,17773.52,41.05,0
+6960,Narot Jaimal Singh,Semi-Critical,0,0,,41.05,43294.2,17773.52,41.05,0
+6961,Valtoha,Over-Exploited,0,0,,202.49,65592.76,132817.11,202.49,1
+6962,Tarn Taran,Over-Exploited,0,0,,202.49,65592.76,132817.11,202.49,1
+6963,Tarn Taran,Over-Exploited,0,0,,202.49,65592.76,132817.11,202.49,1
+6964,Chohla Sahib,Over-Exploited,0,0,,202.49,65592.76,132817.11,202.49,1
+6965,Tarn Taran,Over-Exploited,0,0,,202.49,65592.76,132817.11,202.49,1
+6966,Valtoha,Over-Exploited,0,0,,202.49,65592.76,132817.11,202.49,1
+6968,Valtoha,Over-Exploited,0,0,,202.49,65592.76,132817.11,202.49,1
+766,Phul,Over-Exploited,0,0,,128.04,123264.31,157825.23,128.04,1
+7745,Attari,Over-Exploited,0,0,,160.33,124711.65,199943.98,160.33,1
+7747,Kahnuwan,Over-Exploited,0,0,,121.14,136765.79,165672.55,121.14,1
+7749,Raikot,Over-Exploited,0,0,,194.65,123365.4,240136.75,194.65,1
+7750,Maloud,Over-Exploited,0,0,,194.65,123365.4,240136.75,194.65,1
+847,Bhikhi,Over-Exploited,0,0,,108.71,71848.03,78105.53,108.71,1
+872,Bhogpur,Over-Exploited,0,0,,281.17,86196.69,242359.13,281.17,1
+891,Patiala,Over-Exploited,0,0,,208.53,90645.7,189026.55,208.53,1
+892,Hoshiarpur-1,Over-Exploited,0,0,,124.81,80412.83,100362.62,124.81,1

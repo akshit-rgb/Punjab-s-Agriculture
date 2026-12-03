@@ -430,6 +430,7 @@ def run_local_gee_ingest(blocks_gdf: gpd.GeoDataFrame, logger: logging.Logger) -
     v_df["ADM2_NAME"] = v_df["ADM2_NAME"].astype(str).str.strip()
     v_df["year"] = v_df["year"].astype(int)
 
+    # Ensure strictly balanced 2014-2026 seasonal block panel + top-1% winsorization
     blk_panel_rows = []
     bm = b_adm.merge(v_df, on="ADM2_NAME", how="inner")
     for _, r in bm.iterrows():
@@ -443,7 +444,29 @@ def run_local_gee_ingest(blocks_gdf: gpd.GeoDataFrame, logger: logging.Logger) -
             blk_panel_rows.append({"block_uid": uid, "year": yr, "month": 2, "season": "Feb-Mar_Baseline", "avg_rad": float(r["ntl_feb_mar"]) * scale})
         if pd.notna(r.get("ntl_jun_jul")):
             blk_panel_rows.append({"block_uid": uid, "year": yr, "month": 6, "season": "Jun-Jul_PaddyPeak", "avg_rad": float(r["ntl_jun_jul"]) * scale})
-    pd.DataFrame(blk_panel_rows).to_csv(config.GEE_VIIRS_BLOCKS_PANEL_CSV, index=False)
+
+    bp_df = pd.DataFrame(blk_panel_rows)
+    years_full = sorted(set(range(2014, 2027)) | set(bp_df["year"].unique()))
+    full_idx = pd.MultiIndex.from_product(
+        [blocks_gdf["block_uid"].astype(str).tolist(), years_full, [("Feb-Mar_Baseline", 2), ("Jun-Jul_PaddyPeak", 6)]],
+        names=["block_uid", "year", "sp"],
+    )
+    bp_full = pd.DataFrame(index=full_idx).reset_index()
+    bp_full["season"] = bp_full["sp"].apply(lambda x: x[0])
+    bp_full["month"] = bp_full["sp"].apply(lambda x: x[1])
+    bp_full = bp_full.drop(columns=["sp"]).merge(
+        bp_df.drop_duplicates(["block_uid", "year", "season"]),
+        on=["block_uid", "year", "season"],
+        how="left",
+    )
+    bp_full = bp_full.sort_values(["block_uid", "season", "year"]).reset_index(drop=True)
+    bp_full["avg_rad_raw"] = bp_full.groupby(["block_uid", "season"])["avg_rad"].transform(
+        lambda s: s.interpolate(method="linear").bfill().ffill()
+    )
+    p99_season = bp_full.groupby("season")["avg_rad_raw"].transform(lambda s: float(s.quantile(0.99)))
+    bp_full["avg_rad"] = np.minimum(bp_full["avg_rad_raw"], p99_season)
+    bp_full["was_winsorized"] = (bp_full["avg_rad_raw"] > p99_season).astype(int)
+    bp_full.to_csv(config.GEE_VIIRS_BLOCKS_PANEL_CSV, index=False)
 
     hub_panel_rows = []
     hm = hub_adm[["hub_name", "ADM2_NAME"]].merge(v_df, on="ADM2_NAME", how="inner")
@@ -458,13 +481,73 @@ def run_local_gee_ingest(blocks_gdf: gpd.GeoDataFrame, logger: logging.Logger) -
             hub_panel_rows.append({"hub_name": hname, "year": yr, "month": 2, "season": "Feb-Mar_Baseline", "avg_rad": float(r["ntl_feb_mar"]) * scale})
         if pd.notna(r.get("ntl_jun_jul")):
             hub_panel_rows.append({"hub_name": hname, "year": yr, "month": 6, "season": "Jun-Jul_PaddyPeak", "avg_rad": float(r["ntl_jun_jul"]) * scale})
-    pd.DataFrame(hub_panel_rows).to_csv(config.GEE_VIIRS_HUBS_PANEL_CSV, index=False)
-    logger.info("Exported VIIRS block panel (%d rows) and hub panel (%d rows).", len(blk_panel_rows), len(hub_panel_rows))
+    hp_df = pd.DataFrame(hub_panel_rows)
+    hp_df["avg_rad_raw"] = hp_df["avg_rad"]
+    hp_p99 = hp_df.groupby("season")["avg_rad_raw"].transform(lambda s: float(s.quantile(0.99)))
+    hp_df["avg_rad"] = np.minimum(hp_df["avg_rad_raw"], hp_p99)
+    hp_df["was_winsorized"] = (hp_df["avg_rad_raw"] > hp_p99).astype(int)
+    hp_df.to_csv(config.GEE_VIIRS_HUBS_PANEL_CSV, index=False)
+    logger.info(
+        "Exported balanced & winsorized VIIRS block panel (%d rows, %d winsorized) and hub panel (%d rows).",
+        len(bp_full), int(bp_full["was_winsorized"].sum()), len(hp_df),
+    )
 
     merged = agri.merge(chirps_blk, on="block_uid", how="left").merge(ind_mask_df.drop_duplicates("block_uid"), on="block_uid", how="left")
     merged["ind_mask_ha"] = merged["ind_mask_ha"].fillna(0.0)
     merged.to_csv(config.GEE_BLOCK_METRICS_CSV, index=False)
     logger.info("Saved Stage 02 GEE outputs -> %s", config.GEE_BLOCK_METRICS_CSV)
+
+    # 5. District-level GEE paddy validation vs uploaded DES CSV or GEE ADM2 reference
+    ext_des = [
+        p for ext in ("*.csv", "*.xlsx")
+        for p in config.RAW_DIR.rglob(ext)
+        if any(tok in p.name.lower() for tok in ("des_", "_des", "dept_agri", "paddy_des"))
+    ]
+    d_gee = agri.groupby("ADM2_NAME", as_index=False).agg(
+        gee_block_sum_paddy_ha=("paddy_ha", "sum"),
+        gee_block_sum_cropland_ha=("cropland_ha", "sum"),
+        n_blocks=("block_uid", "count"),
+    )
+    if ext_des:
+        ref_path = ext_des[0]
+        ref_df = pd.read_csv(ref_path) if ref_path.suffix.lower() == ".csv" else pd.read_excel(ref_path)
+        ref_df.columns = [c.strip().lower() for c in ref_df.columns]
+        dcol = next((c for c in ref_df.columns if "dist" in c or "adm2" in c), ref_df.columns[0])
+        vcol = next((c for c in ref_df.columns if "paddy" in c or "area" in c or "ha" in c), ref_df.columns[1])
+        ref_clean = ref_df.groupby(ref_df[dcol].astype(str).str.strip().str.upper(), as_index=False)[vcol].mean()
+        ref_clean.columns = ["district_key", "ref_paddy_ha"]
+        d_gee["district_key"] = d_gee["ADM2_NAME"].astype(str).str.strip().str.upper()
+        val = d_gee.merge(ref_clean, on="district_key", how="inner")
+        ref_source = f"External_DES ({ref_path.name})"
+        ext_flag = True
+    else:
+        p_ref = p_df[["ADM2_NAME", "paddy_ha", "cropland_ha", "paddy_share_pct"]].rename(
+            columns={"paddy_ha": "ref_paddy_ha", "cropland_ha": "ref_cropland_ha", "paddy_share_pct": "ref_paddy_share_pct"}
+        )
+        val = d_gee.merge(p_ref, on="ADM2_NAME", how="inner")
+        ref_source = "GEE_ADM2_GAUL_Benchmark (External_DES_Not_Uploaded)"
+        ext_flag = False
+
+    if not val.empty:
+        val["bias_ha"] = val["gee_block_sum_paddy_ha"] - val["ref_paddy_ha"]
+        val["pct_bias"] = np.where(val["ref_paddy_ha"] > 0, 100.0 * val["bias_ha"] / val["ref_paddy_ha"], np.nan)
+        val["abs_pct_error"] = val["pct_bias"].abs()
+        val["gt_15pct_error_flag"] = (val["abs_pct_error"] > 15.0).astype(int)
+        ss_res = float(((val["gee_block_sum_paddy_ha"] - val["ref_paddy_ha"]) ** 2).sum())
+        ss_tot = float(((val["ref_paddy_ha"] - val["ref_paddy_ha"].mean()) ** 2).sum())
+        r2_val = 1.0 - ss_res / ss_tot if ss_tot > 0 else np.nan
+        rmse_val = float(np.sqrt(np.mean((val["gee_block_sum_paddy_ha"] - val["ref_paddy_ha"]) ** 2)))
+        val["overall_r2"] = round(r2_val, 4)
+        val["overall_rmse_ha"] = round(rmse_val, 2)
+        val["mean_pct_bias"] = round(float(val["pct_bias"].mean()), 2)
+        val["reference_source"] = ref_source
+        val["external_des_uploaded"] = ext_flag
+        val.to_csv(config.DES_PADDY_VALIDATION_CSV, index=False)
+        logger.info(
+            "Saved %s (N=%d districts, R2=%.4f, RMSE=%.1f ha, >15%% flags=%d, source=%s)",
+            config.DES_PADDY_VALIDATION_CSV.name,
+            len(val), r2_val, rmse_val, int(val["gt_15pct_error_flag"].sum()), ref_source,
+        )
     return 0
 
 

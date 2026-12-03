@@ -20,6 +20,9 @@
   "icrier_incentive_rs_per_ha": 35000.0,
   "icrier_centre_state_split": 0.5,
   "water_saved_m3_per_ha": 12000.0,
+  "cea_peak_demand_mw": 16058.0,
+  "cea_energy_requirement_mu": 77423.0,
+  "factory_def_revision_year": 2024,
   "sources": {
     "budget": "PRS Legislative Research Punjab Budget Analysis 2026-27",
     "tariff_and_acos": "PSERC / PSPCL Tariff Order FY 2026-27 (CC-10/2026)",

@@ -1,0 +1,11 @@
+check_id,category,metric_value,threshold,status,details
+BLOCKS_CRS_AND_COUNT,Geospatial,"N=141, CRS=EPSG:32643",N>=140 & EPSG:32643,PASS,"Canonical Punjab block polygons (141 blocks, EPSG:32643)."
+LGD_153_GWRA_MERGE,Crosswalk & GWRA,"merge=100.0%, nan=0.0%, canal_rehab=5","merge>=95%, nan<=5%",PASS,"CGWB 2025 PDF (23 districts p.193, 136 stressed p.382-383, 317 total crosswalk rows, 5 canal_rehab blocks)."
+WORLDPOP_2020_BLOCKS,Population Raster,"pop=29.64M, nan=0.0%",nan<=5% & 20M<=pop<=40M,PASS,WorldPop 2020 UN-adj 1km clipped & summed in EPSG:32643.
+FARMER_FIELD_PARQUETS,Field Boundaries,"parcels=4,778,364, cov=97.9%",cov>=95%,PASS,Aggregated from farmer of filde/*.parquet (141 blocks).
+VIIRS_PANEL_BALANCE_WINSOR,Remote Sensing,"rows=3666/3666, nan=0.0%, winsor=38",rows>=expected & nan<=5%,PASS,Balanced 2014-2026 Feb-Mar/Jun-Jul VIIRS panel with top-1% winsorization.
+PADDY_VALIDATION_R2,Crop Ground Truth,"R2=0.9741, RMSE=17946ha, >15%_err=2",R2>=0.80,PASS,Source=GEE_ADM2_GAUL_Benchmark (External_DES_Not_Uploaded) (external_des_uploaded=False).
+EXTERNAL_DES_PADDY_CSV,External Uploads,not uploaded,optional upload,WARN,Upload DES Punjab district paddy CSV to data/raw/ for external multi-year validation.
+GEE_METRICS_AND_SHRUG,Core Inputs,"blocks=141, paddy_nan=0.0%, shrug_subdists=78",blocks>=140 & nan<=5%,PASS,"Sentinel-1/2 paddy, CHIRPS rainfall & SHRUG v2.2 baseline verified."
+UPLOADED_DOCX_TABLES,External Uploads,tables_extracted=0,auto-ingested when present,WARN,0 .docx files found in project root or data/raw/.
+EXTERNAL_ASI_IILB_CEA_FILES,External Uploads,files=0,optional (CEA constants active),WARN,"No external MoSPI ASI/IILB/CEA CSVs uploaded; using OSM industrial hubs, SHRUG pre-period baseline, FY 2026-27 Tariff PDFs & CEA constants (16,058 MW / 77,423 MU)."

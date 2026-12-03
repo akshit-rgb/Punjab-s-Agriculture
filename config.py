@@ -73,6 +73,7 @@ ALL_PROJECT_DIRS: List[Path] = [
 CANONICAL_SCRIPTS: Tuple[str, ...] = (
     "01_download_all.py",
     "02_gee_extract.py",
+    "02b_data_quality_audit.py",
     "03_analysis.py",
     "04_maps_and_charts.py",
 )
@@ -132,6 +133,17 @@ GEE_VIIRS_HUBS_PANEL_CSV: Path = PROCESSED_DIR / "gee_viirs_hubs_panel.csv"
 ANALYSIS_BLOCKS_GPKG: Path = PROCESSED_DIR / "punjab_analysis_blocks.gpkg"
 IND_ZONES_ANALYSIS_GPKG: Path = PROCESSED_DIR / "punjab_industrial_proximity.gpkg"
 
+EXTRACTED_WORD_DIR: Path = PROCESSED_DIR / "extracted_word_tables"
+LGD_153_CROSSWALK_CSV: Path = PROCESSED_DIR / "punjab_lgd_153_crosswalk.csv"
+INGRES_GWRA_2025_CSV: Path = PROCESSED_DIR / "punjab_ingres_gwra_2025.csv"
+INGRES_GWRA_DISTRICTS_CSV: Path = PROCESSED_DIR / "punjab_ingres_gwra_districts_2025.csv"
+WORLDPOP_TIF_32643: Path = PROCESSED_DIR / "punjab_worldpop_2020_32643.tif"
+WORLDPOP_BLOCKS_CSV: Path = PROCESSED_DIR / "punjab_worldpop_blocks.csv"
+FARMER_FIELDS_DIR: Path = RAW_DIR / "farmer of filde"
+FARMER_FIELDS_BLOCKS_CSV: Path = PROCESSED_DIR / "punjab_farmer_fields_blocks.csv"
+DES_PADDY_VALIDATION_CSV: Path = OUTPUT_TABLES / "paddy_validation_des.csv"
+DATA_QUALITY_AUDIT_CSV: Path = OUTPUT_TABLES / "data_quality_audit.csv"
+
 REPORT_MD: Path = OUTPUT_REPORT / "Punjab_Findings_Report.md"
 SCORECARD_PNG: Path = OUTPUT_REPORT / "summary_scorecard.png"
 
@@ -177,6 +189,11 @@ CGWB_RESOURCES: Dict[str, str] = {
         "711d8d476bbf498cd90f8038e7371227.pdf"
     ),
 }
+
+WORLDPOP_RAW_URL: str = (
+    "https://data.worldpop.org/GIS/Population/Global_2000_2020_1km_UNadj/2020/IND/"
+    "ind_ppp_2020_1km_Aggregated_UNadj.tif"
+)
 
 OSM_FALLBACK_SOURCES: Dict[str, str] = {
     "Geo2Day": "https://geo2day.com/asia/india/punjab.html",
@@ -237,6 +254,9 @@ FISCAL_BENCHMARKS_2026_27: Dict[str, Any] = {
     "icrier_incentive_rs_per_ha": 35000.0,
     "icrier_centre_state_split": 0.50,
     "water_saved_m3_per_ha": 12000.0,
+    "cea_peak_demand_mw": 16058.0,
+    "cea_energy_requirement_mu": 77423.0,
+    "factory_def_revision_year": 2024,
     "sources": {
         "budget": "PRS Legislative Research Punjab Budget Analysis 2026-27",
         "tariff_and_acos": "PSERC / PSPCL Tariff Order FY 2026-27 (CC-10/2026)",

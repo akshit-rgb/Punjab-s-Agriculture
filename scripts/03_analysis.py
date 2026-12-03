@@ -592,8 +592,8 @@ def run_spatial_and_econometrics(blocks: gpd.GeoDataFrame, logger: logging.Logge
     df_m["ap_subsidy_k_per_ha"] = df_m["ap_subsidy_rs_per_paddy_ha"] / 1000.0
     df_m["zone_southwest"] = (df_m["agro_zone"] == "Southwestern Belt").astype(float)
     df_m["zone_kandi"] = (df_m["agro_zone"] == "Kandi Belt").astype(float)
-    cand_full = ["ap_subsidy_k_per_ha", "paddy_share_pct", "mean_gwl_m", "tubewell_share", "log_dist_nh44_rail_km", "log_dist_substation_km", "log_dist_hub_km", "zone_southwest", "zone_kandi", "viirs_rad_2014"]
-    cand_low = ["ap_subsidy_k_per_ha", "paddy_share_pct", "log_dist_nh44_rail_km", "log_dist_substation_km", "log_dist_hub_km", "zone_southwest", "zone_kandi", "viirs_rad_2014"]
+    cand_full = ["ap_subsidy_k_per_ha", "paddy_share_pct", "mean_gwl_m", "tubewell_share", "log_dist_nh44_rail_km", "log_dist_substation_km", "log_dist_hub_km", "log_urban_density", "canal_rehab_dummy", "zone_southwest", "zone_kandi", "viirs_rad_2014"]
+    cand_low = ["ap_subsidy_k_per_ha", "paddy_share_pct", "log_dist_nh44_rail_km", "log_dist_substation_km", "log_dist_hub_km", "log_urban_density", "canal_rehab_dummy", "zone_southwest", "zone_kandi", "viirs_rad_2014"]
 
     reg_rows, coef_rows = [], []
     for spec_name, cand_x in (("Full", cand_full), ("LowVIF", cand_low)):
@@ -682,7 +682,7 @@ def run_spatial_and_econometrics(blocks: gpd.GeoDataFrame, logger: logging.Logge
         if "Feb-Mar_Baseline" in seas.columns and "Jun-Jul_PaddyPeak" in seas.columns:
             seas["anom_yr"] = seas["Jun-Jul_PaddyPeak"] - seas["Feb-Mar_Baseline"]
             seas["block_uid"] = seas["block_uid"].astype(str)
-            p = seas.merge(out[["block_uid", "district_name", "ap_power_mu"]], on="block_uid", how="inner")
+            p = seas.merge(out[["block_uid", "district_name", "ap_power_mu", "ind_mask_ha", "dist_hub_km"]], on="block_uid", how="inner")
             if config.GEE_CHIRPS_ANNUAL_CSV.exists():
                 ca = pd.read_csv(config.GEE_CHIRPS_ANNUAL_CSV)
                 if "block_uid" in ca.columns:
@@ -693,18 +693,22 @@ def run_spatial_and_econometrics(blocks: gpd.GeoDataFrame, logger: logging.Logge
             p["dry_shock"] = -p["chirps_anom_pct"].fillna(0.0) / 100.0
             p["ap_std"] = (p["ap_power_mu"] - p["ap_power_mu"].mean()) / max(p["ap_power_mu"].std(), 1e-6)
             p["dry_x_ap"] = p["dry_shock"] * p["ap_std"]
+            p["fy2024_25_factory_def_dummy"] = (p["year"] >= 2024).astype(float)
+            p["ind_prox_std"] = ((p["dist_hub_km"] <= 30.0).astype(float) + np.log1p(p["ind_mask_ha"].fillna(0.0)))
+            p["fy24_def_x_ind"] = p["fy2024_25_factory_def_dummy"] * p["ind_prox_std"]
             p["district_cluster"] = p["district_name"].fillna("Punjab").astype(str)
             p = p.dropna(subset=["anom_yr", "dry_shock", "dry_x_ap"])
             if len(p) >= 30 and p["block_uid"].nunique() >= 5 and p["year"].nunique() >= 2:
                 sd_py = float(p["anom_yr"].std(ddof=1))
-                sd_px = {k: float(p[k].std(ddof=1)) for k in ("dry_shock", "dry_x_ap")}
-                p = p.set_index(["block_uid", "year"])
-                clust = pd.Series(pd.Categorical(p["district_cluster"]).codes, index=p.index)
-                res = PanelOLS(p["anom_yr"], p[["dry_shock", "dry_x_ap"]], entity_effects=True, time_effects=True, drop_absorbed=True).fit(cov_type="clustered", clusters=clust)
-                panel_df = pd.DataFrame([
+                x_tw = ["dry_shock", "dry_x_ap", "fy24_def_x_ind"]
+                sd_px = {k: float(p[k].std(ddof=1)) for k in x_tw}
+                p_idx = p.set_index(["block_uid", "year"])
+                clust = pd.Series(pd.Categorical(p_idx["district_cluster"]).codes, index=p_idx.index)
+                res = PanelOLS(p_idx["anom_yr"], p_idx[x_tw], entity_effects=True, time_effects=True, drop_absorbed=True).fit(cov_type="clustered", clusters=clust)
+                p_rows = [
                     {
-                        "variable": k, "beta": float(res.params[k]), "std_err": float(res.std_errors[k]),
-                        "std_beta": float(res.params[k]) * sd_px[k] / sd_py if sd_py > 0 else np.nan,
+                        "spec": "TwoWayFE", "variable": k, "beta": float(res.params[k]), "std_err": float(res.std_errors[k]),
+                        "std_beta": float(res.params[k]) * sd_px[k] / sd_py if (sd_py > 0 and k in sd_px) else np.nan,
                         "ci95_low": float(res.params[k] - 1.96 * res.std_errors[k]),
                         "ci95_high": float(res.params[k] + 1.96 * res.std_errors[k]),
                         "t_stat": float(res.tstats[k]), "p_value": float(res.pvalues[k]),
@@ -712,7 +716,23 @@ def run_spatial_and_econometrics(blocks: gpd.GeoDataFrame, logger: logging.Logge
                         "df_resid": int(res.df_resid), "r2_within": float(res.rsquared_within),
                     }
                     for k in res.params.index
-                ])
+                ]
+                # Explicit Entity-FE + time-trend check for FY 2024-25 factory definition threshold shift
+                p_ef = p_idx.copy()
+                p_ef["year_c"] = p_ef.index.get_level_values("year").astype(float) - 2014.0
+                res_ef = PanelOLS(p_ef["anom_yr"], p_ef[["dry_shock", "dry_x_ap", "fy2024_25_factory_def_dummy", "year_c"]], entity_effects=True, drop_absorbed=True).fit(cov_type="clustered", clusters=clust)
+                if "fy2024_25_factory_def_dummy" in res_ef.params.index:
+                    k = "fy2024_25_factory_def_dummy"
+                    p_rows.append({
+                        "spec": "EntityFE_Trend", "variable": k, "beta": float(res_ef.params[k]), "std_err": float(res_ef.std_errors[k]),
+                        "std_beta": float(res_ef.params[k]) * float(p[k].std(ddof=1)) / sd_py if sd_py > 0 else np.nan,
+                        "ci95_low": float(res_ef.params[k] - 1.96 * res_ef.std_errors[k]),
+                        "ci95_high": float(res_ef.params[k] + 1.96 * res_ef.std_errors[k]),
+                        "t_stat": float(res_ef.tstats[k]), "p_value": float(res_ef.pvalues[k]),
+                        "stars": sig_stars(float(res_ef.pvalues[k])), "n_obs": int(res_ef.nobs),
+                        "df_resid": int(res_ef.df_resid), "r2_within": float(res_ef.rsquared_within),
+                    })
+                panel_df = pd.DataFrame(p_rows)
                 panel_df.to_csv(config.OUTPUT_TABLES / "panel_fe_summary.csv", index=False)
 
     return out, reg_df, coef_df, panel_df
@@ -789,6 +809,37 @@ def main() -> int:
             logger.info("Join match rate [SHRUG spatial]: %d / %d blocks (%.1f%%)", m_sh, len(blocks), 100.0 * m_sh / max(len(blocks), 1))
     blocks = blocks.drop(columns=["_uid_norm"], errors="ignore")
 
+    # Merge CGWB 2025 Assessment (153-unit / 23-dist), WorldPop 2020 density, and Farmer Field Parcels
+    if config.INGRES_GWRA_2025_CSV.exists():
+        gwra = pd.read_csv(config.INGRES_GWRA_2025_CSV)
+        gwra["block_uid"] = gwra["block_uid"].astype(str)
+        blocks = blocks.merge(gwra.drop_duplicates("block_uid"), on="block_uid", how="left")
+        m_gwra = blocks["stage_of_extraction_pct"].notna().sum() if "stage_of_extraction_pct" in blocks.columns else 0
+        logger.info("Join match rate [CGWB 2025 GWRA]: %d / %d blocks (%.1f%%)", m_gwra, len(blocks), 100.0 * m_gwra / max(len(blocks), 1))
+    else:
+        blocks["stage_of_extraction_pct"] = np.nan
+        blocks["gw_category_2025"] = "Unknown"
+        blocks["canal_rehab_dummy"] = 0
+
+    if config.WORLDPOP_BLOCKS_CSV.exists():
+        wp = pd.read_csv(config.WORLDPOP_BLOCKS_CSV)
+        wp["block_uid"] = wp["block_uid"].astype(str)
+        blocks = blocks.merge(wp[["block_uid", "worldpop_2020_total", "urban_density_pop_km2"]].drop_duplicates("block_uid"), on="block_uid", how="left")
+        m_wp = blocks["urban_density_pop_km2"].notna().sum()
+        logger.info("Join match rate [WorldPop 2020]: %d / %d blocks (%.1f%%)", m_wp, len(blocks), 100.0 * m_wp / max(len(blocks), 1))
+    else:
+        blocks["worldpop_2020_total"] = np.nan
+        blocks["urban_density_pop_km2"] = np.nan
+    blocks["log_urban_density"] = np.log1p(pd.to_numeric(blocks["urban_density_pop_km2"], errors="coerce").fillna(0.0).clip(lower=0.0))
+
+    if config.FARMER_FIELDS_BLOCKS_CSV.exists():
+        ff = pd.read_csv(config.FARMER_FIELDS_BLOCKS_CSV)
+        ff["block_uid"] = ff["block_uid"].astype(str)
+        blocks = blocks.merge(ff[["block_uid", "field_parcel_count", "mean_field_area_ha", "field_coverage_pct"]].drop_duplicates("block_uid"), on="block_uid", how="left")
+        m_ff = (blocks["field_parcel_count"].fillna(0) > 0).sum()
+        logger.info("Join match rate [Farmer Field Parquets]: %d / %d blocks (%.1f%%)", m_ff, len(blocks), 100.0 * m_ff / max(len(blocks), 1))
+
+    blocks["canal_rehab_dummy"] = pd.to_numeric(blocks.get("canal_rehab_dummy", 0), errors="coerce").fillna(0).astype(int)
     blocks["tubewell_share"] = blocks["tubewell_share"].fillna(0.72).clip(0.0, 1.0) if "tubewell_share" in blocks.columns else 0.72
     blocks["paddy_ha"] = blocks["paddy_ha"].fillna(0.0).clip(lower=0.0) if "paddy_ha" in blocks.columns else 0.0
 
@@ -899,6 +950,8 @@ def main() -> int:
             ("log_dist_nh44_rail_km", "log Dist. to NH-44 / Rail (km)"),
             ("log_dist_substation_km", "log Dist. to Substation (km)"),
             ("log_dist_hub_km", "log Dist. to Industrial Hub (km)"),
+            ("log_urban_density", r"log WorldPop Density (pop/km$^2$)"),
+            ("canal_rehab_dummy", "Canal Rehab Dummy (2024--25)"),
             ("zone_southwest", "Southwestern Belt Dummy"),
             ("zone_kandi", "Kandi Belt Dummy"),
             ("viirs_rad_2014", "2014 Baseline VIIRS Radiance"),
@@ -1030,7 +1083,7 @@ def main() -> int:
                 "stars": r["stars"], "verdict_or_note": f"r2_within={r['r2_within']:.4f}",
             })
     if not coef_df.empty:
-        key_c = coef_df[coef_df["variable"].isin(["ap_subsidy_k_per_ha", "paddy_share_pct", "mean_gwl_m", "tubewell_share", "log_dist_nh44_rail_km", "log_dist_hub_km", "W_y_rho", "lambda"])]
+        key_c = coef_df[coef_df["variable"].isin(["ap_subsidy_k_per_ha", "paddy_share_pct", "mean_gwl_m", "tubewell_share", "log_dist_nh44_rail_km", "log_dist_hub_km", "log_urban_density", "canal_rehab_dummy", "W_y_rho", "lambda"])]
         for _, r in key_c.iterrows():
             audit_rows.append({
                 "family": f"Econometrics ({r['spec']} {r['model']})", "test_name": f"{r['outcome']}: {r['variable']}",

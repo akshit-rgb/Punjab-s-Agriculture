@@ -16,19 +16,26 @@ Downloads and preprocesses:
 from __future__ import annotations
 
 import argparse
+import difflib
 import json
 import logging
 import re
+import shutil
 import sys
 import time
 import zipfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+import docx
 import geopandas as gpd
 import numpy as np
 import osmnx as ox
 import pandas as pd
+import pdfplumber
+import rasterio
+import rasterio.mask
+import rasterio.warp
 import requests
 from bs4 import BeautifulSoup
 from requests.adapters import HTTPAdapter
@@ -798,6 +805,605 @@ def download_fiscal(session: requests.Session, logger: logging.Logger, force: bo
 
 
 # ---------------------------------------------------------------------------
+# 6. Local Uploads (.docx/custom CSV), Farmer Parquets, WorldPop & CGWB 2025 PDF
+# ---------------------------------------------------------------------------
+_DIST_CANON_MAP: Dict[str, str] = {
+    "FEROZPUR": "FIROZPUR",
+    "FEROZEPUR": "FIROZPUR",
+    "SASNAGAR": "SAHIBZADA AJIT SINGH NAGAR",
+    "SAHIBZADAAJITSINGHNAGAR": "SAHIBZADA AJIT SINGH NAGAR",
+    "MOHALI": "SAHIBZADA AJIT SINGH NAGAR",
+    "SBSNAGAR": "SHAHID BHAGAT SINGH NAGAR",
+    "SHAHIDBHAGATSINGHNAGAR": "SHAHID BHAGAT SINGH NAGAR",
+    "NAWANSHAHR": "SHAHID BHAGAT SINGH NAGAR",
+    "SRIMUKTSARSAHIB": "MUKTSAR",
+    "MUKTSARSAHIB": "MUKTSAR",
+    "MUKTSAR": "MUKTSAR",
+    "TARNTARANSAHIB": "TARN TARAN",
+    "TARNTARAN": "TARN TARAN",
+    "MALERKOTLA": "SANGRUR",
+    "SANGRUR": "SANGRUR",
+    "RUPNAGAR": "RUPNAGAR",
+    "ROPAR": "RUPNAGAR",
+    "FATHEHGARHSAHIB": "FATEHGARH SAHIB",
+    "FATEHGARHSAHIB": "FATEHGARH SAHIB",
+    "BHATINDA": "BATHINDA",
+}
+
+_BLOCK_ALIAS_MAP: Dict[str, str] = {
+    "FEROZEPUR": "FIROZPUR",
+    "JULLUNDUR": "JALANDHAR",
+    "MANSABUDHLADA": "BUDHLADA",
+    "TARSIKKA": "BABABAKALA",
+    "RAYYA": "BABABAKALA",
+    "ATTARI": "AMRITSARII",
+    "MAJITHA": "AMRITSARI",
+    "CHOGAWAN": "AJNALA",
+    "JANDIALAGURU": "AMRITSARI",
+    "VERKA": "AMRITSARI",
+    "AMRITSARURBAN": "AMRITSARI",
+    "HARSACHHINA": "AJNALA",
+    "HARSHACHHINA": "AJNALA",
+    "SEHNA": "TAPA",
+    "MAHALKALAN": "BARNALA",
+    "GONIANAMANDI": "BATHINDA",
+    "MAUR": "TALWANDISABO",
+    "NATHANA": "BATHINDA",
+    "PHUL": "RAMPURAPHUL",
+    "BHAGTABHAIKA": "RAMPURAPHUL",
+    "RAMPURA": "RAMPURAPHUL",
+    "SANGAT": "BATHINDA",
+    "JAITON": "JAITU",
+    "KOTKAPURA": "FARIDKOT",
+    "SIRHIND": "FATEHGARHSAHIB",
+    "KHERA": "FATEHGARHSAHIB",
+    "BASSIPATHANAN": "BASSIPATHANA",
+    "ARNIWALASHEIKHSUBANPUR": "FAZILKA",
+    "GHALLKHURD": "FIROZPUR",
+    "MAMDOT": "FIROZPUR",
+    "MAKHU": "ZIRA",
+    "DORANGALA": "GURDASPUR",
+    "SRIHARGOBINDPUR": "BATALA",
+    "QADIAN": "BATALA",
+    "KAHNUWAN": "GURDASPUR",
+    "KALANAUR": "GURDASPUR",
+    "DHARIWAL": "GURDASPUR",
+    "FATEHGARHCHURIAN": "BATALA",
+    "HAJIPUR": "MUKERIAN",
+    "BHUNGA": "HOSHIARPUR",
+    "MAHILPUR": "GARHSHANKAR",
+    "TANDA": "DASUA",
+    "DASUYA": "DASUA",
+    "GARHSHANKAR": "GARHSHANKAR",
+    "HOSHIARPURI": "HOSHIARPUR",
+    "HOSHIARPURII": "HOSHIARPUR",
+    "LOHIAN": "SHAHKOT",
+    "NURMAHAL": "PHILLAUR",
+    "BHOGPUR": "JALANDHARII",
+    "JALANDHAREAST": "JALANDHARI",
+    "JALANDHARWEST": "JALANDHARI",
+    "RURKAKALAN": "PHILLAUR",
+    "JALANDHARCITY": "JALANDHARI",
+    "MEHATPUR": "NAKODAR",
+    "ADAMPUR": "JALANDHARII",
+    "DHILWAN": "KAPURTHALA",
+    "NADALA": "BHULATH",
+    "PAKHOWAL": "LUDHIANAWEST",
+    "DEHLON": "LUDHIANAWEST",
+    "MACHHIWARA": "SAMRALA",
+    "SUDHAR": "RAIKOT",
+    "SIDHWANBET": "JAGRAON",
+    "MALOUD": "PAYAL",
+    "LUDHIANACITY": "LUDHIANAEAST",
+    "DORAHA": "PAYAL",
+    "LUDHIANAI": "LUDHIANAEAST",
+    "LUDHIANAII": "LUDHIANAWEST",
+    "MALERKOTLAI": "MALERKOTLA",
+    "MALERKOTLAII": "MALERKOTLA",
+    "BHIKHI": "MANSA",
+    "KOTISEKHANATDHARAMKOT": "MOGA",
+    "NIHALSINGHWALA": "NIHALSINGHWALA",
+    "MOGAI": "MOGA",
+    "MOGAII": "MOGA",
+    "NAROTJAIMALSINGH": "PATHANKOT",
+    "BAMIAL": "PATHANKOT",
+    "GHANAUR": "RAJPURA",
+    "SHAMBUKALAN": "RAJPURA",
+    "SANAUR": "PATIALA",
+    "BHUNARHERI": "PATIALA",
+    "MORINDA": "CHAMKAURSAHIB",
+    "MAJRI": "KHARAR",
+    "SASNAGARMOHALI": "SASNAGARMOHALI",
+    "MOHALI": "SASNAGARMOHALI",
+    "DERABASSI": "DERABASSI",
+    "AUR": "NAWANSHAHR",
+    "BANGA": "NAWANSHAHR",
+    "SAROYA": "BALACHAUR",
+    "LEHRAGAGA": "LEHRA",
+    "ANDANA": "MOONAK",
+    "BHAWANIGARH": "SANGRUR",
+    "DIRBA": "SUNAM",
+    "SHERPUR": "DHURI",
+    "GANDIWINDTATLA": "TARNTARAN",
+    "NAUSHERAPANNUAN": "TARNTARAN",
+    "CHOHLASAHIB": "KHADURSAHIB",
+    "VALTOHA": "PATTI",
+    "BHIKHIWIND": "PATTI",
+    "RUPNAGAR": "RUPNAGAR",
+}
+
+
+def _norm_alnum(s: Any) -> str:
+    txt = str(s or "").upper().strip()
+    txt = re.sub(r"\(\s*\d+\s*\)$", "", txt)
+    txt = txt.replace("&", "AND")
+    txt = re.sub(r"[^A-Z0-9]", "", txt)
+    return txt
+
+
+def _canon_district(s: Any) -> str:
+    k = _norm_alnum(s)
+    return _DIST_CANON_MAP.get(k, str(s or "").upper().strip())
+
+
+def _canon_block_key(s: Any) -> str:
+    k = _norm_alnum(s)
+    k = re.sub(r"(\d+)$", lambda m: {"1": "I", "2": "II", "3": "III"}.get(m.group(1), m.group(1)), k)
+    return _BLOCK_ALIAS_MAP.get(k, k)
+
+
+def ingest_local_uploads_worldpop_and_fields(
+    session: requests.Session, logger: logging.Logger, force: bool = False
+) -> None:
+    logger.info("=== 6. Local Uploads (.docx/custom), Farmer Parquets & WorldPop 2020 ===")
+    config.EXTRACTED_WORD_DIR.mkdir(parents=True, exist_ok=True)
+
+    # 6a. Auto-ingest any .docx files under project root or data/raw
+    docx_files = [
+        p for p in list(config.BASE_DIR.glob("*.docx")) + list(config.RAW_DIR.rglob("*.docx"))
+        if not p.name.startswith("~$")
+    ]
+    docx_extracted = 0
+    for dp in sorted(set(docx_files)):
+        try:
+            document = docx.Document(str(dp))
+            for t_idx, table in enumerate(document.tables, start=1):
+                rows = [[cell.text.strip() for cell in row.cells] for row in table.rows]
+                if len(rows) < 2:
+                    continue
+                raw_hdr = rows[0]
+                cols = [re.sub(r"\W+", "_", h.lower()).strip("_") or f"col_{i}" for i, h in enumerate(raw_hdr)]
+                tdf = pd.DataFrame(rows[1:], columns=cols)
+                out_csv = config.EXTRACTED_WORD_DIR / f"{dp.stem}_table_{t_idx:02d}.csv"
+                tdf.to_csv(out_csv, index=False)
+                docx_extracted += 1
+                logger.info("Extracted .docx table -> %s (%d rows, cols=%s)", out_csv.name, len(tdf), cols)
+        except Exception as exc:
+            logger.warning("Failed extracting .docx %s: %s", dp.name, exc)
+    if not docx_files:
+        logger.info("Local upload scan: 0 .docx files found under project root or data/raw/.")
+
+    # 6b. Scan custom local CSV/XLSX files inside data/raw/
+    upload_rows = []
+    known_sub = {"boundaries", "groundwater", "osm_grid", "shrug", "fiscal"}
+    for ext in ("*.csv", "*.xlsx", "*.xls", "*.tif", "*.gpkg", "*.shp"):
+        for fp in config.RAW_DIR.rglob(ext):
+            rel = fp.relative_to(config.RAW_DIR)
+            upload_rows.append({
+                "rel_path": str(rel).replace("\\", "/"),
+                "ext": fp.suffix.lower(),
+                "size_kb": round(fp.stat().st_size / 1024.0, 2),
+                "category": rel.parts[0] if len(rel.parts) > 1 else "raw_root",
+                "is_custom_upload": (len(rel.parts) == 1 or rel.parts[0] not in known_sub),
+            })
+    pd.DataFrame(upload_rows).to_csv(config.PROCESSED_DIR / "local_upload_inventory.csv", index=False)
+
+    if not config.BLOCKS_GPKG.exists():
+        logger.warning("Missing %s; skipping WorldPop/Farmer parquet block aggregation.", config.BLOCKS_GPKG.name)
+        return
+
+    blocks_utm = gpd.read_file(config.BLOCKS_GPKG).to_crs(config.CRS)
+    blocks_utm["block_area_ha"] = blocks_utm.geometry.area / 10_000.0
+    blocks_4326 = blocks_utm[["block_uid", "block_name", "district_name", "geometry"]].to_crs("EPSG:4326")
+
+    # 6c. WorldPop 2020 1km UN-adjusted India raster -> clip + EPSG:32643 GeoTIFF + block counts
+    wp_raw = config.RAW_SUBDIRS["boundaries"] / "ind_ppp_2020_1km_Aggregated_UNadj.tif"
+    download_file_resumable(session, config.WORLDPOP_RAW_URL, wp_raw, logger, force=force)
+    if wp_raw.exists() and (force or not config.WORLDPOP_TIF_32643.exists() or not config.WORLDPOP_BLOCKS_CSV.exists()):
+        try:
+            with rasterio.open(wp_raw) as src:
+                b_src = blocks_utm.to_crs(src.crs)
+                pb_geom = [b_src.geometry.union_all().buffer(0.05).__geo_interface__]
+                clipped, clip_tr = rasterio.mask.mask(src, pb_geom, crop=True, nodata=src.nodata)
+                meta_clip = src.meta.copy()
+                meta_clip.update({
+                    "height": clipped.shape[1],
+                    "width": clipped.shape[2],
+                    "transform": clip_tr,
+                })
+
+                # Reproject clipped raster to EPSG:32643 for GIS mapping (preserve total population sum)
+                arr_c = np.where((clipped[0] == src.nodata) | (clipped[0] < 0), 0.0, clipped[0]).astype("float32")
+                total_pop_native = float(arr_c.sum())
+                dst_tr, dst_w, dst_h = rasterio.warp.calculate_default_transform(
+                    src.crs, config.CRS, clipped.shape[2], clipped.shape[1],
+                    *rasterio.transform.array_bounds(clipped.shape[1], clipped.shape[2], clip_tr),
+                )
+                dst_arr = np.zeros((dst_h, dst_w), dtype="float32")
+                rasterio.warp.reproject(
+                    source=arr_c,
+                    destination=dst_arr,
+                    src_transform=clip_tr,
+                    src_crs=src.crs,
+                    dst_transform=dst_tr,
+                    dst_crs=config.CRS,
+                    resampling=rasterio.warp.Resampling.bilinear,
+                )
+                dst_arr = np.maximum(dst_arr, 0.0)
+                if float(dst_arr.sum()) > 0 and total_pop_native > 0:
+                    dst_arr *= (total_pop_native / float(dst_arr.sum()))
+
+                out_meta = meta_clip.copy()
+                out_meta.update({
+                    "driver": "GTiff",
+                    "crs": config.CRS,
+                    "transform": dst_tr,
+                    "height": dst_h,
+                    "width": dst_w,
+                    "nodata": -9999.0,
+                    "dtype": "float32",
+                    "compress": "lzw",
+                })
+                with rasterio.open(config.WORLDPOP_TIF_32643, "w", **out_meta) as dst:
+                    dst.write(dst_arr, 1)
+
+                # Block zonal sum directly on native EPSG:4326 pixel counts to avoid distortion
+                wp_rows = []
+                for idx, brow in b_src.iterrows():
+                    try:
+                        b_arr, _ = rasterio.mask.mask(src, [brow.geometry.__geo_interface__], crop=True, filled=True)
+                        vals = b_arr[0]
+                        valid = vals[(vals != src.nodata) & (vals >= 0) & np.isfinite(vals)]
+                        pop_sum = float(valid.sum()) if valid.size else 0.0
+                    except Exception:
+                        pop_sum = 0.0
+                    area_km2 = float(blocks_utm.loc[idx, "block_area_ha"]) / 100.0
+                    wp_rows.append({
+                        "block_uid": blocks_utm.loc[idx, "block_uid"],
+                        "worldpop_2020_total": round(pop_sum, 1),
+                        "block_area_km2": round(area_km2, 3),
+                        "urban_density_pop_km2": round(pop_sum / area_km2, 2) if area_km2 > 0 else np.nan,
+                    })
+                wp_df = pd.DataFrame(wp_rows)
+                wp_df.to_csv(config.WORLDPOP_BLOCKS_CSV, index=False)
+                logger.info(
+                    "WorldPop 2020 processed: total=%.2fM across %d blocks -> %s",
+                    wp_df["worldpop_2020_total"].sum() / 1e6,
+                    len(wp_df),
+                    config.WORLDPOP_BLOCKS_CSV.name,
+                )
+        except Exception as exc:
+            logger.warning("WorldPop processing failed: %s", exc)
+
+    # 6d. Farmer field boundary GeoParquets -> aggregate polygon metrics per block
+    parquets = sorted(config.FARMER_FIELDS_DIR.glob("2025_*.parquet")) if config.FARMER_FIELDS_DIR.exists() else []
+    newest_pq_mtime = max((p.stat().st_mtime for p in parquets), default=0.0)
+    if parquets and (
+        force
+        or not config.FARMER_FIELDS_BLOCKS_CSV.exists()
+        or config.FARMER_FIELDS_BLOCKS_CSV.stat().st_mtime < newest_pq_mtime
+    ):
+        logger.info("Aggregating %d farmer-field GeoParquet tiles to EPSG:32643 blocks...", len(parquets))
+        minx, miny, maxx, maxy = config.PUNJAB_BBOX_4326
+        acc: Dict[str, Dict[str, float]] = {
+            buid: {"count": 0.0, "area_ha_sum": 0.0, "conf_sum": 0.0}
+            for buid in blocks_utm["block_uid"]
+        }
+        b_sidx = blocks_4326[["block_uid", "geometry"]].copy()
+        for pq in parquets:
+            try:
+                gdf_pq = gpd.read_parquet(pq, columns=["geometry", "confidence_mean"])
+                gdf_pq = gdf_pq.cx[minx:maxx, miny:maxy]
+                if gdf_pq.empty:
+                    continue
+                pts = gpd.GeoDataFrame(
+                    {
+                        "confidence_mean": pd.to_numeric(gdf_pq["confidence_mean"], errors="coerce").values,
+                        "area_ha": gdf_pq.to_crs(config.CRS).geometry.area.values / 10_000.0,
+                    },
+                    geometry=gdf_pq.geometry.representative_point(),
+                    crs=gdf_pq.crs or "EPSG:4326",
+                )
+                joined = gpd.sjoin(pts, b_sidx, how="inner", predicate="within")
+                if joined.empty:
+                    continue
+                grp = joined.groupby("block_uid").agg(
+                    cnt=("area_ha", "size"),
+                    area_sum=("area_ha", "sum"),
+                    conf_sum=("confidence_mean", "sum"),
+                )
+                for buid, r in grp.iterrows():
+                    if buid in acc:
+                        acc[buid]["count"] += float(r["cnt"])
+                        acc[buid]["area_ha_sum"] += float(r["area_sum"])
+                        acc[buid]["conf_sum"] += float(r["conf_sum"])
+                logger.info("  %s -> %d Punjab field polygons matched", pq.name, len(joined))
+            except Exception as exc:
+                logger.warning("Skipping field parquet %s: %s", pq.name, exc)
+
+        ff_rows = []
+        area_map = blocks_utm.set_index("block_uid")["block_area_ha"].to_dict()
+        for buid, stats in acc.items():
+            cnt = int(stats["count"])
+            b_ha = float(area_map.get(buid, np.nan))
+            tot_ha = stats["area_ha_sum"]
+            ff_rows.append({
+                "block_uid": buid,
+                "field_parcel_count": cnt,
+                "total_field_area_ha": round(tot_ha, 2),
+                "mean_field_area_ha": round(tot_ha / cnt, 4) if cnt > 0 else np.nan,
+                "mean_field_confidence": round(stats["conf_sum"] / cnt, 4) if cnt > 0 else np.nan,
+                "field_coverage_pct": round(100.0 * tot_ha / b_ha, 2) if (b_ha > 0 and cnt > 0) else 0.0,
+            })
+        ff_df = pd.DataFrame(ff_rows)
+        ff_df.to_csv(config.FARMER_FIELDS_BLOCKS_CSV, index=False)
+        logger.info(
+            "Saved %s (%d total field polygons across %d covered blocks)",
+            config.FARMER_FIELDS_BLOCKS_CSV.name,
+            int(ff_df["field_parcel_count"].sum()),
+            int((ff_df["field_parcel_count"] > 0).sum()),
+        )
+
+
+def extract_cgwb_gwra_and_crosswalk(logger: logging.Logger) -> None:
+    """
+    Parse CGWB 2025 Dynamic GW Resource Assessment PDF (23 Punjab districts on p.193,
+    136 stressed assessment units on p.382-383, 13 2024->2025 category transitions on p.462-463)
+    and build the canonical LGD 153-block crosswalk mapped to punjab_blocks.gpkg.
+    """
+    logger.info("=== 7. CGWB 2025 Assessment Extraction & LGD 153-Block Crosswalk ===")
+    pdf_p = config.RAW_SUBDIRS["groundwater"] / "cgwb_national_dynamic_gw_compilation_2025.pdf"
+    if not pdf_p.exists() or not config.BLOCKS_GPKG.exists():
+        logger.warning("Missing CGWB 2025 PDF or blocks GeoPackage; cannot build crosswalk.")
+        return
+
+    blocks = gpd.read_file(config.BLOCKS_GPKG)
+    dcol = "district_name" if "district_name" in blocks.columns else "district"
+    blocks["district_name"] = blocks[dcol].astype(str)
+    blocks["dist_canon"] = blocks["district_name"].map(_canon_district)
+    blocks["block_key"] = blocks["block_name"].map(_canon_block_key)
+    if "pc11_subdistrict_id" not in blocks.columns:
+        blocks["pc11_subdistrict_id"] = ""
+
+    dist_rows: List[Dict[str, Any]] = []
+    stressed_units: List[Dict[str, Any]] = []
+    transitions: Dict[Tuple[str, str], Dict[str, Any]] = {}
+
+    with pdfplumber.open(str(pdf_p)) as pdf:
+        # 1. Page 193 (idx 192): Punjab 23 districts (14 float columns: idx 4=total_rech, 6=extractable, 7..10=extractions, 13=stage%)
+        if len(pdf.pages) > 192:
+            txt193 = pdf.pages[192].extract_text() or ""
+            pat = re.compile(
+                r"^(\d{1,2})\s+([A-Za-z][A-Za-z\s]+?)\s+" + r"\s+".join([r"([\d,]+\.\d+)"] * 14) + r"$"
+            )
+            for line in txt193.splitlines():
+                m = pat.match(line.strip())
+                if not m:
+                    continue
+                vals = [float(g.replace(",", "")) for g in m.groups()[2:]]
+                dname = re.sub(r"\s+", " ", m.group(2)).strip()
+                dist_rows.append({
+                    "s_no": int(m.group(1)),
+                    "district_cgwb": dname,
+                    "dist_canon": _canon_district(dname),
+                    "total_recharge_ham": vals[4],
+                    "extractable_gw_ham": vals[6],
+                    "extraction_irr_ham": vals[7],
+                    "extraction_ind_ham": vals[8],
+                    "extraction_dom_ham": vals[9],
+                    "extraction_total_ham": vals[10],
+                    "stage_of_extraction_pct": vals[13],
+                })
+        dist_df = pd.DataFrame(dist_rows)
+        if not dist_df.empty:
+            dist_df.to_csv(config.INGRES_GWRA_DISTRICTS_CSV, index=False)
+            logger.info("Extracted %d Punjab districts from CGWB 2025 p.193 -> %s", len(dist_df), config.INGRES_GWRA_DISTRICTS_CSV.name)
+
+        # 2. Pages 382-383 (0-indexed 381, 382): 136 stressed assessment units (forward-fill district across sub-rows)
+        cur_dist = ""
+        for pno in (381, 382):
+            if pno >= len(pdf.pages):
+                continue
+            for tbl in pdf.pages[pno].extract_tables() or []:
+                for row in tbl:
+                    cells = [re.sub(r"\s+", " ", c or "").strip() for c in row]
+                    if len(cells) < 8:
+                        continue
+                    joined = " ".join(cells).upper()
+                    if any(hdr in joined for hdr in ("CATEGORIZATION", "NAME OF DISTRICT", "ABSTRACT", "TOTAL NO.", "PUNJAB")):
+                        continue
+                    if cells[1]:
+                        cur_dist = cells[1]
+                    if not cur_dist:
+                        continue
+                    for col_idx, cat_label in ((3, "Semi-Critical"), (5, "Critical"), (7, "Over-Exploited")):
+                        txt = cells[col_idx] if col_idx < len(cells) else ""
+                        if not txt:
+                            continue
+                        for unit in re.split(r",\s*|\n", txt):
+                            uname = re.sub(r"^\d+[\.\)]\s*", "", unit).strip()
+                            if uname and uname not in {"-", "Nil", "NIL"}:
+                                stressed_units.append({
+                                    "district_cgwb": cur_dist,
+                                    "dist_canon": _canon_district(cur_dist),
+                                    "cgwb_unit_name": uname,
+                                    "unit_raw_key": _norm_alnum(uname),
+                                    "unit_key": _canon_block_key(uname),
+                                    "gw_category_2025": cat_label,
+                                })
+
+        # 3. Pages 462-463 (0-indexed 461, 462): 13 Improved vs Deteriorated transitions
+        for pno in (461, 462):
+            if pno >= len(pdf.pages):
+                continue
+            for tbl in pdf.pages[pno].extract_tables() or []:
+                for row in tbl:
+                    cells = [re.sub(r"\s+", " ", c or "").strip() for c in row]
+                    if len(cells) < 9 or not cells[0].isdigit():
+                        continue
+                    try:
+                        s24 = float(cells[3])
+                        s25 = float(cells[7])
+                    except ValueError:
+                        continue
+                    dk = _canon_district(cells[1])
+                    uk_raw = _norm_alnum(cells[2])
+                    uk = _canon_block_key(cells[2])
+                    transitions[(dk, uk_raw)] = {
+                        "stage_2024_pct": s24,
+                        "cat_2024": cells[4],
+                        "stage_2025_unit_pct": s25,
+                        "cat_2025": cells[8],
+                        "canal_rehab_dummy": int(s25 < s24),
+                        "gw_deteriorated_24_25": int(s25 > s24),
+                    }
+
+    # Build canonical crosswalk connecting all 136 stressed CGWB units + remaining Safe blocks -> all 141 GPKG blocks
+    crosswalk_rows: List[Dict[str, Any]] = []
+    matched_uids: set = set()
+    dist_lookup_raw = dist_df.assign(_k=dist_df["district_cgwb"].map(_norm_alnum)).drop_duplicates("_k").set_index("_k").to_dict("index") if not dist_df.empty else {}
+    dist_lookup = dist_df.sort_values("s_no", ascending=False).drop_duplicates("dist_canon").set_index("dist_canon").to_dict("index") if not dist_df.empty else {}
+
+    for u in stressed_units:
+        dk = u["dist_canon"]
+        uk = u["unit_key"]
+        uk_raw = u["unit_raw_key"]
+        cands = blocks[blocks["dist_canon"] == dk]
+        if cands.empty:
+            cands = blocks
+        exact = cands[cands["block_key"] == uk]
+        method, score, b_matches = "unmatched", 0.0, pd.DataFrame()
+        if not exact.empty:
+            b_matches = exact
+            method, score = "exact_tehsil_block", 1.0
+        else:
+            best_s, best_k = 0.0, None
+            for bk in cands["block_key"].unique():
+                sc = difflib.SequenceMatcher(None, uk, str(bk)).ratio()
+                if uk in str(bk) or str(bk) in uk:
+                    sc = max(sc, 0.88)
+                if sc > best_s:
+                    best_s, best_k = sc, bk
+            if best_k is not None and best_s >= 0.58:
+                b_matches = cands[cands["block_key"] == best_k]
+                method, score = "fuzzy_within_district", round(best_s, 3)
+
+        tr = transitions.get((dk, uk_raw), {})
+        dinfo = dist_lookup_raw.get(_norm_alnum(u["district_cgwb"]), dist_lookup.get(dk, {}))
+        if b_matches.empty:
+            crosswalk_rows.append({
+                "cgwb_district": u["district_cgwb"], "cgwb_unit_name": u["cgwb_unit_name"],
+                "gw_category_2025": u["gw_category_2025"],
+                "canal_rehab_dummy": int(tr.get("canal_rehab_dummy", 0)),
+                "gw_deteriorated_24_25": int(tr.get("gw_deteriorated_24_25", 0)),
+                "stage_2025_unit_pct": tr.get("stage_2025_unit_pct", np.nan),
+                "dist_stage_of_extraction_pct": dinfo.get("stage_of_extraction_pct", np.nan),
+                "dist_extractable_gw_ham": dinfo.get("extractable_gw_ham", np.nan),
+                "dist_extraction_total_ham": dinfo.get("extraction_total_ham", np.nan),
+                "block_uid": "", "block_name_gpkg": "", "district_gpkg": "", "pc11_subdistrict_id": "",
+                "match_method": method, "match_score": score,
+            })
+        else:
+            # Attach transition flag only to primary polygon subpart so 5 improved units remain 5 blocks
+            for idx_m, (_, b_row) in enumerate(b_matches.iterrows()):
+                buid = str(b_row["block_uid"])
+                matched_uids.add(buid)
+                is_primary = (idx_m == 0)
+                crosswalk_rows.append({
+                    "cgwb_district": u["district_cgwb"],
+                    "cgwb_unit_name": u["cgwb_unit_name"],
+                    "gw_category_2025": u["gw_category_2025"],
+                    "canal_rehab_dummy": int(tr.get("canal_rehab_dummy", 0)) if is_primary else 0,
+                    "gw_deteriorated_24_25": int(tr.get("gw_deteriorated_24_25", 0)) if is_primary else 0,
+                    "stage_2025_unit_pct": tr.get("stage_2025_unit_pct", np.nan) if is_primary else np.nan,
+                    "dist_stage_of_extraction_pct": dinfo.get("stage_of_extraction_pct", np.nan),
+                    "dist_extractable_gw_ham": dinfo.get("extractable_gw_ham", np.nan),
+                    "dist_extraction_total_ham": dinfo.get("extraction_total_ham", np.nan),
+                    "block_uid": buid,
+                    "block_name_gpkg": str(b_row["block_name"]),
+                    "district_gpkg": str(b_row["district_name"]),
+                    "pc11_subdistrict_id": str(b_row.get("pc11_subdistrict_id", "")),
+                    "match_method": method,
+                    "match_score": score,
+                })
+
+    # Remaining unmatched blocks in PUNJAB geopackage are Safe assessment units per CGWB p.241 (17 Safe units across 8 districts)
+    for _, brow in blocks.iterrows():
+        buid = str(brow["block_uid"])
+        if buid in matched_uids:
+            continue
+        dk = str(brow["dist_canon"])
+        uk = str(brow["block_key"])
+        tr = transitions.get((dk, uk), {})
+        dinfo = dist_lookup.get(dk, {})
+        crosswalk_rows.append({
+            "cgwb_district": str(brow["district_name"]),
+            "cgwb_unit_name": str(brow["block_name"]),
+            "gw_category_2025": "Safe",
+            "canal_rehab_dummy": int(tr.get("canal_rehab_dummy", 0)),
+            "gw_deteriorated_24_25": int(tr.get("gw_deteriorated_24_25", 0)),
+            "stage_2025_unit_pct": tr.get("stage_2025_unit_pct", np.nan),
+            "dist_stage_of_extraction_pct": dinfo.get("stage_of_extraction_pct", np.nan),
+            "dist_extractable_gw_ham": dinfo.get("extractable_gw_ham", np.nan),
+            "dist_extraction_total_ham": dinfo.get("extraction_total_ham", np.nan),
+            "block_uid": buid,
+            "block_name_gpkg": str(brow["block_name"]),
+            "district_gpkg": str(brow["district_name"]),
+            "pc11_subdistrict_id": str(brow.get("pc11_subdistrict_id", "")),
+            "match_method": "remaining_safe_block",
+            "match_score": 1.0,
+        })
+
+    cw_df = pd.DataFrame(crosswalk_rows)
+    cw_df.to_csv(config.LGD_153_CROSSWALK_CSV, index=False)
+
+    # Aggregate 1:1 to block_uid for Stage 03 econometric joins (prioritizing highest stress & transition flags)
+    cat_rank = {"Over-Exploited": 4, "Critical": 3, "Semi-Critical": 2, "Safe": 1}
+    matched_df = cw_df[cw_df["block_uid"] != ""].copy()
+    matched_df["_rank"] = matched_df["gw_category_2025"].map(cat_rank).fillna(0)
+    matched_df = matched_df.sort_values(["block_uid", "_rank"], ascending=[True, False])
+
+    blk_gwra = (
+        matched_df.groupby("block_uid", as_index=False)
+        .agg(
+            cgwb_unit_name=("cgwb_unit_name", "first"),
+            gw_category_2025=("gw_category_2025", "first"),
+            canal_rehab_dummy=("canal_rehab_dummy", "max"),
+            gw_deteriorated_24_25=("gw_deteriorated_24_25", "max"),
+            stage_2025_unit_pct=("stage_2025_unit_pct", "mean"),
+            dist_stage_of_extraction_pct=("dist_stage_of_extraction_pct", "first"),
+            dist_extractable_gw_ham=("dist_extractable_gw_ham", "first"),
+            dist_extraction_total_ham=("dist_extraction_total_ham", "first"),
+        )
+    )
+    blk_gwra["stage_of_extraction_pct"] = blk_gwra["stage_2025_unit_pct"].fillna(
+        blk_gwra["dist_stage_of_extraction_pct"]
+    )
+    blk_gwra["is_over_exploited"] = (blk_gwra["gw_category_2025"] == "Over-Exploited").astype(int)
+    blk_gwra.to_csv(config.INGRES_GWRA_2025_CSV, index=False)
+
+    n_matched_units = int((cw_df["block_uid"] != "").sum())
+    logger.info(
+        "Crosswalk saved -> %s (%d entries; %d/136 stressed CGWB units mapped to %d GPKG blocks; %d canal_rehab blocks)",
+        config.LGD_153_CROSSWALK_CSV.name,
+        len(cw_df),
+        int((cw_df[cw_df["match_method"] != "remaining_safe_block"]["block_uid"] != "").sum()),
+        len(blk_gwra),
+        int(blk_gwra["canal_rehab_dummy"].sum()),
+    )
+
+
+# ---------------------------------------------------------------------------
 # CLI Entry Point
 # ---------------------------------------------------------------------------
 def parse_args() -> argparse.Namespace:
@@ -820,6 +1426,8 @@ def main() -> int:
     download_osm_and_pspcl(session, logger, force=args.force, allow_insecure_ssl=args.allow_insecure_gov_ssl)
     download_shrug(session, logger, force=args.force)
     download_fiscal(session, logger, force=args.force, allow_insecure_ssl=args.allow_insecure_gov_ssl)
+    ingest_local_uploads_worldpop_and_fields(session, logger, force=args.force)
+    extract_cgwb_gwra_and_crosswalk(logger)
 
     logger.info("Stage 01 completed.")
     return 0

@@ -102,6 +102,7 @@ def main() -> int:
 
     plan.extend([
         ("02_gee_extract.py", []),
+        ("02b_data_quality_audit.py", []),
         ("03_analysis.py", []),
         ("04_maps_and_charts.py", []),
     ])

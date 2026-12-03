@@ -1,0 +1,16 @@
+rel_path,ext,size_kb,category,is_custom_upload
+GEE_Punjab_Research-20261203T144446Z-1-001/GEE_Punjab_Research/Punjab_CHIRPS_Monsoon_Rainfall_2014_2026.csv,.csv,15.41,GEE_Punjab_Research-20261203T144446Z-1-001,True
+GEE_Punjab_Research-20261203T144446Z-1-001/GEE_Punjab_Research/Punjab_Paddy_Monoculture_Cropping_Intensity_2025_26.csv,.csv,2.73,GEE_Punjab_Research-20261203T144446Z-1-001,True
+GEE_Punjab_Research-20261203T144446Z-1-001/GEE_Punjab_Research/Punjab_VIIRS_NTL_Seasonal_Panel_2014_2026.csv,.csv,16.09,GEE_Punjab_Research-20261203T144446Z-1-001,True
+groundwater/gwl_manual_quarterly_cgwb_pb_1991_2020.csv,.csv,4183.04,groundwater,False
+groundwater/gwl_tel_6_hourly_cgwb_pb_2021_2025.csv,.csv,127423.91,groundwater,False
+groundwater/gwl_tel_6_hourly_cgwb_pb_2026_2030.csv,.csv,4659.66,groundwater,False
+osm_grid/pspcl_feeder_outages.csv,.csv,164.65,osm_grid,False
+Punjab_GEE_01_Paddy-20261203T144410Z-1-001/Punjab_GEE_01_Paddy/01_Punjab_Paddy_Area_2025_CSV.csv,.csv,347.1,Punjab_GEE_01_Paddy-20261203T144410Z-1-001,True
+Punjab_GEE_02_CHIRPS-20261203T144406Z-1-001/Punjab_GEE_02_CHIRPS/02_Punjab_CHIRPS_Monsoon_2014_2026_CSV.csv,.csv,4516.61,Punjab_GEE_02_CHIRPS-20261203T144406Z-1-001,True
+Punjab_GEE_03_VIIRS-20261203T144348Z-1-001/Punjab_GEE_03_VIIRS/03_Punjab_VIIRS_Seasonal_2014_2026_CSV.csv,.csv,4521.2,Punjab_GEE_03_VIIRS-20261203T144348Z-1-001,True
+Punjab_GEE_04_GRACE-20261203T144338Z-1-001/Punjab_GEE_04_GRACE/04_Punjab_GRACE_GW_2014_2026_CSV.csv,.csv,9.89,Punjab_GEE_04_GRACE-20261203T144338Z-1-001,True
+boundaries/ind_ppp_2020_1km_Aggregated_UNadj.tif,.tif,17883.91,boundaries,False
+Punjab_GEE_05_Rasters-20261203T144327Z-1-001/Punjab_GEE_05_Rasters/05_Punjab_Paddy_Mask_2025_TIF.tif,.tif,4100.76,Punjab_GEE_05_Rasters-20261203T144327Z-1-001,True
+Punjab_GEE_05_Rasters-20261203T144327Z-1-001/Punjab_GEE_05_Rasters/06_Punjab_VIIRS_JunJul_2025_TIF.tif,.tif,460.83,Punjab_GEE_05_Rasters-20261203T144327Z-1-001,True
+boundaries/extracted/Bound_Block.shp,.shp,1262.37,boundaries,False
