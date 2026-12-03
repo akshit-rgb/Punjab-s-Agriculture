@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """
-Stage 04: Publication-Grade 300 DPI Maps, Charts & Analytical Report
-=====================================================================
+Stage 04: Publication-Grade 300 DPI Maps, Charts, Pillow Audit & Dashboard
+==========================================================================
 Project Root: C:\\Users\\gkd\\Downloads\\punjab_project
 
-Exports strictly from real processed data:
-  - 5 Maps (300 DPI PNG + <5 MB Folium HTML) in output\\maps\\
-  - 5 Charts (300 DPI PNG + Plotly CDN HTML) in output\\charts\\
-  - Findings Report (Punjab_Findings_Report.md) + Scorecard PNG in output\\report\\
+Quality & Reliability Guarantees:
+  - Native Matplotlib/Seaborn 300 DPI PNG rendering (no Kaleido/Chrome dependency).
+  - Strict EPSG:32643 enforcement for every vector layer prior to plotting.
+  - Non-overlapping outside legends, bbox_inches="tight", pad_inches=0.25, readable
+    14-15 pt titles / 10-11 pt subtitles / 9-10 pt ticks, and white-halo hub labels.
+  - Mirrors PNGs & HTMLs into docs/maps/{png,html}/ and docs/charts/{png,html}/.
+  - Runs automated Pillow pixel-dimension & blank-image audit across all PNGs.
 """
 
 from __future__ import annotations
@@ -18,17 +21,20 @@ import re
 import shutil
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import folium
 import geopandas as gpd
 import matplotlib as mpl
+import matplotlib.patheffects as pe
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 from libpysal.weights import KNN, Queen, attach_islands, lag_spatial
 from matplotlib.patches import FancyArrowPatch, Patch, Rectangle
+from mpl_toolkits.axes_grid1 import make_axes_locatable
+from PIL import Image
 from plotly.subplots import make_subplots
 from shapely.geometry import Point
 
@@ -40,18 +46,24 @@ import config  # noqa: E402
 
 mpl.rcParams.update({
     "font.family": "sans-serif",
-    "font.sans-serif": ["DejaVu Sans", "Arial"],
-    "axes.titlesize": 13,
+    "font.sans-serif": ["DejaVu Sans", "Arial", "Helvetica"],
+    "axes.titlesize": 14,
     "axes.titleweight": "bold",
-    "axes.labelsize": 10,
-    "xtick.labelsize": 9,
-    "ytick.labelsize": 9,
+    "axes.labelsize": 10.5,
+    "xtick.labelsize": 9.5,
+    "ytick.labelsize": 9.5,
+    "legend.fontsize": 9.5,
     "figure.facecolor": "white",
     "axes.facecolor": "white",
+    "axes.edgecolor": "#cbd5e1",
+    "axes.linewidth": 0.8,
     "savefig.dpi": 300,
 })
 
-FOOTNOTE = "Sources: Sentinel-1/2 & WorldCover, NOAA VIIRS DNB, CHIRPS, GRACE (GEE); CGWB/NWDP; OSM; SHRUG v2.2; PRS/PSERC/ICRIER FY 2026-27."
+FOOTNOTE = (
+    "Sources: Sentinel-1/2 & WorldCover, NOAA VIIRS DNB, CHIRPS, GRACE (GEE); "
+    "CGWB/NWDP; OSM; SHRUG v2.2; PRS/PSERC/ICRIER FY 2026-27."
+)
 BIV_COLORS = {
     (0, 0): "#e8e8e8", (0, 1): "#ace4e4", (0, 2): "#5ac8c8",
     (1, 0): "#dfb0d6", (1, 1): "#a5add3", (1, 2): "#5698b9",
@@ -61,85 +73,144 @@ LISA_COLORS = {
     "High-High": "#d7191c", "High-Low": "#fdae61",
     "Low-High": "#abd9e9", "Low-Low": "#2c7bb6", "Not Significant": "#e5e7eb",
 }
+HALO = [pe.withStroke(linewidth=3.2, foreground="white")]
 
 
 # ---------------------------------------------------------------------------
-# Helpers
+# Helpers (Strict CRS, Native 300 DPI PNG, Simplified <5 MB HTML)
 # ---------------------------------------------------------------------------
+def ensure_projected(gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+    """Force any GeoDataFrame to EPSG:32643 prior to Matplotlib plotting."""
+    if gdf.empty:
+        return gdf
+    if gdf.crs is None:
+        return gdf.set_crs(config.CRS)
+    if str(gdf.crs).upper() != config.CRS:
+        return gdf.to_crs(config.CRS)
+    return gdf
+
+
 def save_png(fig: plt.Figure, path: Path, logger: logging.Logger) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path, dpi=300, bbox_inches="tight", pad_inches=0.18, facecolor="white")
+    fig.savefig(path, dpi=300, bbox_inches="tight", pad_inches=0.25, facecolor="white")
     plt.close(fig)
-    logger.info("Saved 300 DPI PNG -> %s", path.name)
+    logger.info("Saved 300 DPI PNG -> %s (%.1f KB)", path.name, path.stat().st_size / 1024.0)
 
 
-def save_plotly_dual(fig: go.Figure, html_path: Path, png_path: Path, fallback_fn: Any, logger: logging.Logger) -> None:
+def save_plotly_html_and_native_png(
+    fig: go.Figure,
+    html_path: Path,
+    png_path: Path,
+    native_png_fn: Callable[[Path], None],
+    logger: logging.Logger,
+) -> None:
+    """Export interactive HTML via Plotly CDN + static 300 DPI PNG natively via Matplotlib."""
     html_path.parent.mkdir(parents=True, exist_ok=True)
     fig.write_html(str(html_path), include_plotlyjs="cdn", full_html=True)
-    logger.info("Saved HTML -> %s (%.1f KB)", html_path.name, html_path.stat().st_size / 1024.0)
-    try:
-        fig.write_image(str(png_path), width=1400, height=780, scale=3)
-        logger.info("Saved Kaleido PNG -> %s", png_path.name)
-    except Exception:
-        fallback_fn(png_path)
+    logger.info("Saved Plotly HTML -> %s (%.1f KB)", html_path.name, html_path.stat().st_size / 1024.0)
+    native_png_fn(png_path)
 
 
 def simplify_4326(gdf: gpd.GeoDataFrame, cols: List[str], tol: float = 50.0) -> gpd.GeoDataFrame:
-    keep = [c for c in cols if c in gdf.columns]
-    sub = gdf[keep + ["geometry"]].copy()
+    gdf_utm = ensure_projected(gdf)
+    keep = [c for c in cols if c in gdf_utm.columns]
+    sub = gdf_utm[keep + ["geometry"]].copy()
     sub["geometry"] = sub.geometry.simplify(tol, preserve_topology=True)
     return sub.to_crs(config.GEOGRAPHIC_CRS)
 
 
-def decorate_map(ax: plt.Axes, gdf: gpd.GeoDataFrame, title: str, subtitle: str, bar_km: int = 50) -> None:
-    xmin, ymin, xmax, ymax = gdf.total_bounds
+def decorate_map(
+    ax: plt.Axes,
+    gdf_utm: gpd.GeoDataFrame,
+    title: str,
+    subtitle: str,
+    bar_km: int = 50,
+) -> None:
+    xmin, ymin, xmax, ymax = gdf_utm.total_bounds
     dx, dy = xmax - xmin, ymax - ymin
-    nx, ny0, ny1 = xmax - 0.06 * dx, ymax - 0.14 * dy, ymax - 0.05 * dy
-    ax.add_patch(FancyArrowPatch((nx, ny0), (nx, ny1), arrowstyle="-|>,head_length=8,head_width=5", lw=1.5, color="#0f172a", zorder=10))
-    ax.text(nx, ny1 + 0.012 * dy, "N", ha="center", va="bottom", fontsize=10, fontweight="bold", color="#0f172a")
+    ax.set_xlim(xmin - 0.03 * dx, xmax + 0.03 * dx)
+    ax.set_ylim(ymin - 0.04 * dy, ymax + 0.03 * dy)
 
+    # North Arrow (top-right corner)
+    nx = xmax - 0.04 * dx
+    ny0, ny1 = ymax - 0.13 * dy, ymax - 0.03 * dy
+    ax.add_patch(
+        FancyArrowPatch(
+            (nx, ny0), (nx, ny1),
+            arrowstyle="-|>,head_length=9,head_width=5",
+            lw=1.6, color="#0f172a", zorder=10,
+        )
+    )
+    ax.text(nx, ny1 + 0.012 * dy, "N", ha="center", va="bottom", fontsize=10.5, fontweight="bold", color="#0f172a", path_effects=HALO, zorder=11)
+
+    # Metric Scale Bar in EPSG:32643 meters -> km (bottom-left corner)
     sb_len = bar_km * 1000.0
-    x0, y0, h = xmin + 0.04 * dx, ymin + 0.04 * dy, 0.012 * dy
+    x0, y0, h = xmin + 0.01 * dx, ymin - 0.01 * dy, 0.011 * dy
     ax.add_patch(Rectangle((x0, y0), sb_len / 2.0, h, facecolor="#0f172a", edgecolor="#0f172a", zorder=10))
     ax.add_patch(Rectangle((x0 + sb_len / 2.0, y0), sb_len / 2.0, h, facecolor="white", edgecolor="#0f172a", zorder=10))
-    ax.text(x0, y0 - 0.012 * dy, "0", ha="center", va="top", fontsize=8)
-    ax.text(x0 + sb_len / 2.0, y0 - 0.012 * dy, f"{bar_km // 2}", ha="center", va="top", fontsize=8)
-    ax.text(x0 + sb_len, y0 - 0.012 * dy, f"{bar_km} km", ha="center", va="top", fontsize=8)
+    for xpos, lbl in ((x0, "0"), (x0 + sb_len / 2.0, f"{bar_km // 2}"), (x0 + sb_len, f"{bar_km} km")):
+        ax.text(xpos, y0 - 0.012 * dy, lbl, ha="center", va="top", fontsize=9, color="#0f172a", path_effects=HALO, zorder=11)
 
     ax.set_axis_off()
-    ax.set_title(title, loc="left", fontsize=13.5, fontweight="bold", pad=22, color="#0f172a")
-    ax.text(0.0, 1.015, subtitle, transform=ax.transAxes, fontsize=9.2, color="#475569", va="bottom")
+    ax.set_title(title, loc="left", fontsize=14.5, fontweight="bold", pad=24, color="#0f172a")
+    ax.text(0.0, 1.018, subtitle, transform=ax.transAxes, fontsize=10.0, color="#475569", va="bottom")
+
+
+def plot_hub_callouts(ax: plt.Axes) -> None:
+    """Plot ONLY the 6 major industrial hubs with clean white text halos."""
+    hub_pts = gpd.GeoSeries(
+        [Point(lon, lat) for lat, lon in config.INDUSTRIAL_HUBS_4326.values()],
+        crs=config.GEOGRAPHIC_CRS,
+    ).to_crs(config.CRS)
+    for (hub_name, _), pt in zip(config.INDUSTRIAL_HUBS_4326.items(), hub_pts):
+        ax.scatter(pt.x, pt.y, s=36, color="#0f172a", edgecolor="white", linewidth=0.9, zorder=12)
+        ax.annotate(
+            hub_name, (pt.x, pt.y),
+            xytext=(6, 6), textcoords="offset points",
+            fontsize=9.2, fontweight="bold", color="#0f172a",
+            path_effects=HALO, zorder=13,
+        )
 
 
 def add_footnote(fig: plt.Figure) -> None:
-    fig.text(0.015, 0.01, FOOTNOTE, fontsize=7.5, color="#64748b", ha="left")
+    fig.text(0.01, 0.005, FOOTNOTE, fontsize=8.5, color="#475569", ha="left")
 
 
 # ---------------------------------------------------------------------------
-# 5 MAPS
+# 5 MAPS (300 DPI PNG + <5 MB Folium HTML)
 # ---------------------------------------------------------------------------
 def build_map1_paddy_gw(gdf: gpd.GeoDataFrame, dist: gpd.GeoDataFrame, logger: logging.Logger) -> None:
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(16, 8.5))
+    gdf = ensure_projected(gdf)
+    dist = ensure_projected(dist)
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(17, 8.8))
+    div1 = make_axes_locatable(ax1)
+    cax1 = div1.append_axes("right", size="3.5%", pad=0.12)
     if "paddy_share_pct" in gdf.columns and gdf["paddy_share_pct"].notna().any():
-        gdf.plot(ax=ax1, column="paddy_share_pct", cmap="YlGn", edgecolor="#94a3b8", lw=0.35, legend=True, legend_kwds={"label": "Paddy Cropland Share (%)", "shrink": 0.6})
+        gdf.plot(ax=ax1, column="paddy_share_pct", cmap="YlGn", edgecolor="#94a3b8", lw=0.35, legend=True, cax=cax1, legend_kwds={"label": "Paddy Cropland Share (%)"})
     else:
         gdf.plot(ax=ax1, color="#e2e8f0", edgecolor="#94a3b8", lw=0.35)
+        cax1.set_axis_off()
     dist.boundary.plot(ax=ax1, color="#1e293b", lw=0.75)
-    decorate_map(ax1, gdf, "A. Paddy Monoculture Intensity", "SAR + Optical paddy share of cropland (%)")
+    decorate_map(ax1, gdf, "A. Paddy Monoculture Intensity", "Sentinel-1 SAR + Sentinel-2 paddy share of cropland (%)")
 
+    div2 = make_axes_locatable(ax2)
+    cax2 = div2.append_axes("right", size="3.5%", pad=0.12)
     if "mean_gwl_m" in gdf.columns and gdf["mean_gwl_m"].notna().any():
-        gdf.plot(ax=ax2, column="mean_gwl_m", cmap="cividis_r", edgecolor="#94a3b8", lw=0.35, legend=True, legend_kwds={"label": "Mean Water Table Depth (m bgl)", "shrink": 0.6})
+        gdf.plot(ax=ax2, column="mean_gwl_m", cmap="cividis_r", edgecolor="#94a3b8", lw=0.35, legend=True, cax=cax2, legend_kwds={"label": "Mean Water Table Depth (m bgl)"})
     else:
         gdf.plot(ax=ax2, color="#e2e8f0", edgecolor="#94a3b8", lw=0.35)
+        cax2.set_axis_off()
     dist.boundary.plot(ax=ax2, color="#1e293b", lw=0.75)
-    decorate_map(ax2, gdf, "B. Groundwater Depletion Hotspots", "Kriged/IDW CGWB mean depth (m bgl)")
+    decorate_map(ax2, gdf, "B. Groundwater Depletion Hotspots", "Kriged/IDW CGWB mean depth to water table (m bgl)")
+
     add_footnote(fig)
     save_png(fig, config.OUTPUT_MAPS / "map_01_paddy_groundwater_stress.png", logger)
 
     s4326 = simplify_4326(gdf, ["block_name", "district_name", "paddy_share_pct", "mean_gwl_m", "gwsi_score"])
-    m = folium.Map(location=[31.05, 75.4], zoom_start=8, tiles="CartoDB positron")
     vmax = max(float(s4326["gwsi_score"].max()), 1.0)
     cmap = mpl.colormaps["cividis_r"]
+    m = folium.Map(location=[31.05, 75.4], zoom_start=8, tiles="CartoDB positron")
     folium.GeoJson(
         s4326, name="Groundwater Stress Index (GWSI)",
         style_function=lambda f: {"fillColor": mpl.colors.to_hex(cmap(min(float(f["properties"].get("gwsi_score") or 0) / vmax, 1.0))), "color": "#475569", "weight": 0.6, "fillOpacity": 0.78},
@@ -150,24 +221,41 @@ def build_map1_paddy_gw(gdf: gpd.GeoDataFrame, dist: gpd.GeoDataFrame, logger: l
 
 
 def build_map2_proximity_corridors(gdf: gpd.GeoDataFrame, dist: gpd.GeoDataFrame, logger: logging.Logger) -> None:
-    subs = gpd.read_file(config.SUBSTATIONS_GPKG).to_crs(config.CRS) if config.SUBSTATIONS_GPKG.exists() else gpd.GeoDataFrame(geometry=[], crs=config.CRS)
-    rr = gpd.read_file(config.ROADS_RAIL_GPKG).to_crs(config.CRS) if config.ROADS_RAIL_GPKG.exists() else gpd.GeoDataFrame(geometry=[], crs=config.CRS)
+    gdf = ensure_projected(gdf)
+    dist = ensure_projected(dist)
+    subs = ensure_projected(gpd.read_file(config.SUBSTATIONS_GPKG)) if config.SUBSTATIONS_GPKG.exists() else gpd.GeoDataFrame(geometry=[], crs=config.CRS)
+    rr = ensure_projected(gpd.read_file(config.ROADS_RAIL_GPKG)) if config.ROADS_RAIL_GPKG.exists() else gpd.GeoDataFrame(geometry=[], crs=config.CRS)
 
-    fig, ax = plt.subplots(figsize=(10.5, 10.5))
-    gdf.plot(ax=ax, column="dist_nh44_rail_km", cmap="viridis", edgecolor="#94a3b8", lw=0.35, legend=True, legend_kwds={"label": "Distance to NH-44 / Rail Corridor (km)", "shrink": 0.55})
+    fig, ax = plt.subplots(figsize=(11.5, 10.5))
+    div = make_axes_locatable(ax)
+    cax = div.append_axes("right", size="3.2%", pad=0.14)
+    gdf.plot(ax=ax, column="dist_nh44_rail_km", cmap="viridis", edgecolor="#94a3b8", lw=0.35, legend=True, cax=cax, legend_kwds={"label": "Distance to NH-44 / Rail Corridor (km)"})
     dist.boundary.plot(ax=ax, color="#1e293b", lw=0.75)
+
     if not rr.empty:
-        rr.plot(ax=ax, color="#f97316", lw=0.9, alpha=0.8, label="NH-44 / Highways & Rail")
+        rr_clip = gpd.clip(rr, gdf.total_bounds)
+        if not rr_clip.empty:
+            rr_clip.plot(ax=ax, color="#f97316", lw=0.95, alpha=0.85, zorder=5)
     if not subs.empty:
-        subs.centroid.plot(ax=ax, color="#dc2626", marker="^", markersize=18, zorder=7, label="Substations")
+        subs_pts = subs.copy()
+        subs_pts["geometry"] = subs_pts.geometry.centroid
+        subs_clip = gpd.clip(subs_pts, gdf.total_bounds)
+        if not subs_clip.empty:
+            subs_clip.plot(ax=ax, color="#dc2626", marker="^", markersize=20, zorder=7)
 
     hub_pts = gpd.GeoSeries([Point(lon, lat) for lat, lon in config.INDUSTRIAL_HUBS_4326.values()], crs=config.GEOGRAPHIC_CRS).to_crs(config.CRS)
-    for (hub_name, _), pt in zip(config.INDUSTRIAL_HUBS_4326.items(), hub_pts):
+    for pt in hub_pts:
         for r_m, ls in ((2000, "-"), (5000, "--"), (10000, ":")):
-            gpd.GeoSeries([pt.buffer(r_m)], crs=config.CRS).boundary.plot(ax=ax, color="#0f172a", ls=ls, lw=0.9)
-        ax.annotate(hub_name, (pt.x, pt.y), xytext=(6, 6), textcoords="offset points", fontsize=8.5, fontweight="bold", bbox=dict(boxstyle="round,pad=0.2", fc="white", alpha=0.85))
+            gpd.GeoSeries([pt.buffer(r_m)], crs=config.CRS).boundary.plot(ax=ax, color="#0f172a", ls=ls, lw=0.95, zorder=8)
+    plot_hub_callouts(ax)
 
-    decorate_map(ax, gdf, "Industrial Corridors, Substations & Proximity Gradient", "2/5/10 km hub rings, OSM substations, NH-44/rail corridors, and block distance (km)")
+    handles = [
+        mpl.lines.Line2D([0], [0], color="#f97316", lw=1.6, label="NH-44 / Highways & Rail"),
+        mpl.lines.Line2D([0], [0], color="#dc2626", marker="^", linestyle="None", markersize=7, label="Power Substation / Plant"),
+        mpl.lines.Line2D([0], [0], color="#0f172a", linestyle="--", lw=1.1, label="2 / 5 / 10 km Hub Rings"),
+    ]
+    ax.legend(handles=handles, loc="upper left", bbox_to_anchor=(0.01, 0.98), frameon=True, facecolor="white", framealpha=0.92)
+    decorate_map(ax, gdf, "Industrial Corridors, Substations & Proximity Gradient", "2/5/10 km rings around 6 hubs, OSM substations, NH-44/rail corridors & distance (km)")
     add_footnote(fig)
     save_png(fig, config.OUTPUT_MAPS / "map_02_proximity_industrial_corridors.png", logger)
 
@@ -187,10 +275,13 @@ def build_map2_proximity_corridors(gdf: gpd.GeoDataFrame, dist: gpd.GeoDataFrame
 
 
 def build_map3_bivariate_subsidy_growth(gdf: gpd.GeoDataFrame, dist: gpd.GeoDataFrame, logger: logging.Logger) -> None:
+    gdf = ensure_projected(gdf)
+    dist = ensure_projected(dist)
     req = ["ap_subsidy_rs_per_paddy_ha", "viirs_ntl_cagr_pct"]
     if not all(c in gdf.columns for c in req) or gdf[req].dropna().shape[0] < 6:
         logger.warning("Map 3 skipped: insufficient %s.", req)
         return
+
     df = gdf.copy()
     valid = df[req].dropna().index
     s_b = pd.qcut(df.loc[valid, "ap_subsidy_rs_per_paddy_ha"].rank(method="first"), 3, labels=[0, 1, 2]).astype(int)
@@ -202,22 +293,25 @@ def build_map3_bivariate_subsidy_growth(gdf: gpd.GeoDataFrame, dist: gpd.GeoData
         df.loc[i, "biv_color"] = BIV_COLORS[(r, c)]
         df.loc[i, "biv_label"] = f"{('Low','Mid','High')[r]} Subsidy / {('Low','Mid','High')[c]} NTL"
 
-    fig, ax = plt.subplots(figsize=(10.5, 10.5))
+    fig, ax = plt.subplots(figsize=(12, 10.5))
     df.plot(ax=ax, color=df["biv_color"], edgecolor="#94a3b8", lw=0.35)
     dist.boundary.plot(ax=ax, color="#1e293b", lw=0.8)
-    decorate_map(ax, df, "AP Power Subsidy Intensity vs. Industrial NTL Growth (2014–2026)", "Block tertiles of AP subsidy (₹/paddy ha) vs. masked industrial VIIRS CAGR (%)")
+    plot_hub_callouts(ax)
+    decorate_map(ax, df, "AP Power Subsidy Intensity vs. Industrial NTL Growth (2014–2026)", "Block tertiles of AP subsidy (₹/paddy ha) paired with masked industrial VIIRS CAGR (%)")
 
-    lax = fig.add_axes([0.14, 0.14, 0.15, 0.15])
+    # Place 3x3 bivariate legend cleanly outside bottom-right of map frame
+    lax = fig.add_axes([0.80, 0.16, 0.14, 0.14])
     for r in range(3):
         for c in range(3):
             lax.add_patch(Rectangle((c, r), 1, 1, facecolor=BIV_COLORS[(r, c)], edgecolor="white", lw=1.2))
     lax.set_xlim(0, 3); lax.set_ylim(0, 3)
-    lax.set_xticks([0.5, 1.5, 2.5]); lax.set_xticklabels(["Low", "Mid", "High"], fontsize=7.5)
-    lax.set_yticks([0.5, 1.5, 2.5]); lax.set_yticklabels(["Low", "Mid", "High"], fontsize=7.5)
-    lax.set_xlabel("Industrial NTL CAGR →", fontsize=8, fontweight="bold")
-    lax.set_ylabel("AP Subsidy / ha →", fontsize=8, fontweight="bold")
+    lax.set_xticks([0.5, 1.5, 2.5]); lax.set_xticklabels(["Low", "Mid", "High"], fontsize=8.5)
+    lax.set_yticks([0.5, 1.5, 2.5]); lax.set_yticklabels(["Low", "Mid", "High"], fontsize=8.5)
+    lax.set_xlabel("Industrial NTL CAGR →", fontsize=9, fontweight="bold")
+    lax.set_ylabel("AP Subsidy / ha →", fontsize=9, fontweight="bold")
     for s in lax.spines.values():
         s.set_visible(False)
+
     add_footnote(fig)
     save_png(fig, config.OUTPUT_MAPS / "map_03_bivariate_subsidy_vs_growth.png", logger)
 
@@ -232,16 +326,23 @@ def build_map3_bivariate_subsidy_growth(gdf: gpd.GeoDataFrame, dist: gpd.GeoData
 
 
 def build_map4_lisa(gdf: gpd.GeoDataFrame, dist: gpd.GeoDataFrame, logger: logging.Logger) -> None:
+    gdf = ensure_projected(gdf)
+    dist = ensure_projected(dist)
     if "lisa_cluster_a" not in gdf.columns:
         logger.warning("Map 4 skipped: missing lisa_cluster_a.")
         return
+
     df = gdf.copy()
     df["lisa_color"] = df["lisa_cluster_a"].map(LISA_COLORS).fillna("#e5e7eb")
-    fig, ax = plt.subplots(figsize=(10.5, 10.5))
+    fig, ax = plt.subplots(figsize=(12, 10.5))
     df.plot(ax=ax, color=df["lisa_color"], edgecolor="#94a3b8", lw=0.35)
     dist.boundary.plot(ax=ax, color="#1e293b", lw=0.8)
+    plot_hub_callouts(ax)
     decorate_map(ax, df, "Bivariate LISA Spatial Clusters (p < 0.05)", "AP subsidy intensity vs. industrial NTL growth (Queen contiguity, 999 permutations)")
-    ax.legend(handles=[Patch(facecolor=v, edgecolor="#64748b", label=k) for k, v in LISA_COLORS.items()], title="LISA Cluster", loc="lower right", frameon=True)
+    ax.legend(
+        handles=[Patch(facecolor=v, edgecolor="#64748b", label=k) for k, v in LISA_COLORS.items()],
+        title="LISA Cluster", loc="center left", bbox_to_anchor=(1.01, 0.5), frameon=True,
+    )
     add_footnote(fig)
     save_png(fig, config.OUTPUT_MAPS / "map_04_bivariate_lisa_clusters.png", logger)
 
@@ -256,13 +357,21 @@ def build_map4_lisa(gdf: gpd.GeoDataFrame, dist: gpd.GeoDataFrame, logger: loggi
 
 
 def build_map5_priority(gdf: gpd.GeoDataFrame, dist: gpd.GeoDataFrame, logger: logging.Logger) -> None:
-    fig, ax = plt.subplots(figsize=(10.5, 10.5))
+    gdf = ensure_projected(gdf)
+    dist = ensure_projected(dist)
+
+    fig, ax = plt.subplots(figsize=(11.5, 10.5))
+    div = make_axes_locatable(ax)
+    cax = div.append_axes("right", size="3.2%", pad=0.14)
     gdf[gdf["is_priority_block"] == 0].plot(ax=ax, color="#f1f5f9", edgecolor="#cbd5e1", lw=0.35)
     pri = gdf[gdf["is_priority_block"] == 1]
-    if not pri.empty:
-        pri.plot(ax=ax, column="gw_saved_mcm_per_cr", cmap="viridis", edgecolor="#334155", lw=0.5, legend=True, legend_kwds={"label": "Groundwater Saved (MCM per ₹ Crore State Outlay)", "shrink": 0.55})
+    if not pri.empty and pri["gw_saved_mcm_per_cr"].notna().any():
+        pri.plot(ax=ax, column="gw_saved_mcm_per_cr", cmap="viridis", edgecolor="#334155", lw=0.5, legend=True, cax=cax, legend_kwds={"label": "Groundwater Saved (MCM per ₹ Crore State Outlay)"})
+    else:
+        cax.set_axis_off()
     dist.boundary.plot(ax=ax, color="#0f172a", lw=0.8)
-    decorate_map(ax, gdf, "ICRIER 50:50 Policy Repurposing Priority Blocks", "Top 25% subsidy-intensive blocks ranked by MCM groundwater saved per ₹ Cr (30% shift @ ₹35k/ha)")
+    plot_hub_callouts(ax)
+    decorate_map(ax, gdf, "ICRIER 50:50 Policy Repurposing Priority Blocks", "Top 25% subsidy-intensive blocks ranked by MCM saved per ₹ Cr (30% shift @ ₹35k/ha)")
     add_footnote(fig)
     save_png(fig, config.OUTPUT_MAPS / "map_05_policy_repurposing_priority.png", logger)
 
@@ -279,7 +388,7 @@ def build_map5_priority(gdf: gpd.GeoDataFrame, dist: gpd.GeoDataFrame, logger: l
 
 
 # ---------------------------------------------------------------------------
-# 5 CHARTS
+# 5 CHARTS (Native Matplotlib 300 DPI PNG + Plotly CDN HTML)
 # ---------------------------------------------------------------------------
 def build_chart1_growth_vs_proximity(logger: logging.Logger) -> None:
     p = config.OUTPUT_TABLES / "proximity_growth_summary.csv"
@@ -287,6 +396,7 @@ def build_chart1_growth_vs_proximity(logger: logging.Logger) -> None:
         logger.warning("Chart 1 skipped: missing proximity_growth_summary.csv.")
         return
     df = pd.read_csv(p)
+
     fig = make_subplots(specs=[[{"secondary_y": True}]])
     if "viirs_ntl_cagr_pct" in df.columns:
         fig.add_trace(go.Bar(x=df["hub_dist_band"], y=df["viirs_ntl_cagr_pct"], name="VIIRS Industrial NTL CAGR (%)", marker_color="#0072B2"), secondary_y=False)
@@ -294,21 +404,28 @@ def build_chart1_growth_vs_proximity(logger: logging.Logger) -> None:
         fig.add_trace(go.Scatter(x=df["hub_dist_band"], y=df["mfg_emp_pct_chg_05_13"], name="SHRUG Mfg Emp Growth 2005–13 (%)", mode="lines+markers", line=dict(color="#D55E00", width=3)), secondary_y=True)
     fig.update_layout(title="Industrial Growth Gradient by Distance from Major Hubs", template="plotly_white")
 
-    def _fb(out_png: Path) -> None:
-        mfig, ax1 = plt.subplots(figsize=(10.5, 5.8))
+    def _native_png(out_png: Path) -> None:
+        mfig, ax1 = plt.subplots(figsize=(11, 6.2))
+        x_lbls = df["hub_dist_band"].astype(str).tolist()
+        x_pos = np.arange(len(x_lbls))
         if "viirs_ntl_cagr_pct" in df.columns:
-            ax1.bar(df["hub_dist_band"].astype(str), df["viirs_ntl_cagr_pct"], color="#0072B2", alpha=0.85, label="VIIRS NTL CAGR (%)")
+            ax1.bar(x_pos, df["viirs_ntl_cagr_pct"], color="#0072B2", alpha=0.85, width=0.55, label="VIIRS Industrial NTL CAGR (%)")
+        ax1.set_xticks(x_pos)
+        ax1.set_xticklabels(x_lbls, rotation=15, ha="right")
         ax1.set_xlabel("Distance Band from Nearest Industrial Hub (EPSG:32643)")
         ax1.set_ylabel("VIIRS Industrial NTL CAGR (%)", color="#0072B2")
-        ax2 = ax1.twinx()
+        ax1.grid(axis="y", alpha=0.25)
+
         if "mfg_emp_pct_chg_05_13" in df.columns and df["mfg_emp_pct_chg_05_13"].notna().any():
-            ax2.plot(df["hub_dist_band"].astype(str), df["mfg_emp_pct_chg_05_13"], color="#D55E00", marker="o", lw=2.4, label="SHRUG Mfg Emp Growth (%)")
+            ax2 = ax1.twinx()
+            ax2.plot(x_pos, df["mfg_emp_pct_chg_05_13"], color="#D55E00", marker="o", lw=2.5, label="SHRUG Mfg Emp Growth 2005–13 (%)")
             ax2.set_ylabel("SHRUG Mfg Employment Change 2005–13 (%)", color="#D55E00")
-        ax1.set_title("Industrial NTL & Manufacturing Growth by Hub Proximity", loc="left", pad=12)
+
+        ax1.set_title("Industrial NTL & Manufacturing Growth by Hub Proximity", loc="left", pad=16)
         add_footnote(mfig)
         save_png(mfig, out_png, logger)
 
-    save_plotly_dual(fig, config.OUTPUT_CHARTS / "chart_01_growth_vs_proximity.html", config.OUTPUT_CHARTS / "chart_01_growth_vs_proximity.png", _fb, logger)
+    save_plotly_html_and_native_png(fig, config.OUTPUT_CHARTS / "chart_01_growth_vs_proximity.html", config.OUTPUT_CHARTS / "chart_01_growth_vs_proximity.png", _native_png, logger)
 
 
 def build_chart2_viirs_dips(logger: logging.Logger) -> None:
@@ -318,6 +435,7 @@ def build_chart2_viirs_dips(logger: logging.Logger) -> None:
     df = pd.read_csv(config.GEE_VIIRS_HUBS_PANEL_CSV).groupby(["hub_name", "year", "season"], as_index=False)["avg_rad"].mean()
     hubs = sorted(df["hub_name"].unique())
     pal = ["#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9"]
+
     fig = go.Figure()
     for i, h in enumerate(hubs):
         sub = df[df["hub_name"] == h]
@@ -326,22 +444,22 @@ def build_chart2_viirs_dips(logger: logging.Logger) -> None:
             fig.add_trace(go.Scatter(x=ss["year"], y=ss["avg_rad"], mode="lines+markers", name=f"{h} ({s})", line=dict(color=pal[i % len(pal)], dash=dash)))
     fig.update_layout(title="2014–2026 Industrial VIIRS Radiance: Clean Feb–Mar Baseline vs. Jun–Jul Paddy Peak", template="plotly_white")
 
-    def _fb(out_png: Path) -> None:
-        mfig, ax = plt.subplots(figsize=(12, 6.2))
+    def _native_png(out_png: Path) -> None:
+        mfig, ax = plt.subplots(figsize=(13, 6.8))
         for i, h in enumerate(hubs):
             sub = df[df["hub_name"] == h]
             c = pal[i % len(pal)]
             s1 = sub[sub["season"] == "Feb-Mar_Baseline"].sort_values("year")
             s2 = sub[sub["season"] == "Jun-Jul_PaddyPeak"].sort_values("year")
-            ax.plot(s1["year"], s1["avg_rad"], color=c, lw=2, marker="o", ms=4, label=f"{h} (Feb–Mar)")
-            ax.plot(s2["year"], s2["avg_rad"], color=c, lw=1.6, ls="--", marker="x", ms=4, label=f"{h} (Jun–Jul)")
-        ax.set_title("2014–2026 Industrial VIIRS Radiance: Clean Feb–Mar vs. Peak Paddy Jun–Jul", loc="left", pad=12)
+            ax.plot(s1["year"], s1["avg_rad"], color=c, lw=2.1, marker="o", ms=4.5, label=f"{h} (Feb–Mar)")
+            ax.plot(s2["year"], s2["avg_rad"], color=c, lw=1.7, ls="--", marker="x", ms=4.5, label=f"{h} (Jun–Jul)")
+        ax.set_title("2014–2026 Industrial VIIRS Radiance: Clean Feb–Mar vs. Peak Paddy Jun–Jul", loc="left", pad=16)
         ax.set_xlabel("Year"); ax.set_ylabel("Mean Radiance (nW cm⁻² sr⁻¹)"); ax.grid(alpha=0.25)
-        ax.legend(ncol=3, fontsize=7.5)
+        ax.legend(loc="center left", bbox_to_anchor=(1.02, 0.5), frameon=True)
         add_footnote(mfig)
         save_png(mfig, out_png, logger)
 
-    save_plotly_dual(fig, config.OUTPUT_CHARTS / "chart_02_viirs_seasonal_dips.html", config.OUTPUT_CHARTS / "chart_02_viirs_seasonal_dips.png", _fb, logger)
+    save_plotly_html_and_native_png(fig, config.OUTPUT_CHARTS / "chart_02_viirs_seasonal_dips.html", config.OUTPUT_CHARTS / "chart_02_viirs_seasonal_dips.png", _native_png, logger)
 
 
 def build_chart3_rain_gwl(logger: logging.Logger) -> None:
@@ -350,6 +468,7 @@ def build_chart3_rain_gwl(logger: logging.Logger) -> None:
         logger.warning("Chart 3 skipped: missing chirps_gwl_annual.csv.")
         return
     df = pd.read_csv(p).sort_values("year")
+
     fig = make_subplots(specs=[[{"secondary_y": True}]])
     if "chirps_anom_pct" in df.columns:
         fig.add_trace(go.Bar(x=df["year"], y=df["chirps_anom_pct"], name="CHIRPS Monsoon Anomaly (%)", marker_color="#56B4E9"), secondary_y=False)
@@ -358,30 +477,32 @@ def build_chart3_rain_gwl(logger: logging.Logger) -> None:
     fig.update_layout(title="CHIRPS Monsoon Rainfall Anomaly vs. CGWB Groundwater Depth", template="plotly_white")
     fig.update_yaxes(autorange="reversed", secondary_y=True)
 
-    def _fb(out_png: Path) -> None:
-        mfig, ax1 = plt.subplots(figsize=(11, 6))
+    def _native_png(out_png: Path) -> None:
+        mfig, ax1 = plt.subplots(figsize=(11.5, 6.2))
         if "chirps_anom_pct" in df.columns:
-            ax1.bar(df["year"], df["chirps_anom_pct"].fillna(0), color="#56B4E9", alpha=0.75)
+            ax1.bar(df["year"], df["chirps_anom_pct"].fillna(0), color="#56B4E9", alpha=0.78, label="CHIRPS Monsoon Anomaly (%)")
             ax1.axhline(0, color="#64748b", lw=0.8)
         ax1.set_xlabel("Year"); ax1.set_ylabel("CHIRPS Monsoon Anomaly (%)", color="#0284c7")
         ax2 = ax1.twinx()
         if "mean_gwl_m" in df.columns:
             vg = df.dropna(subset=["mean_gwl_m"])
-            ax2.plot(vg["year"], vg["mean_gwl_m"], color="#D55E00", lw=2.5, marker="o")
+            ax2.plot(vg["year"], vg["mean_gwl_m"], color="#D55E00", lw=2.6, marker="o", label="CGWB Depth (m bgl)")
             ax2.invert_yaxis()
         ax2.set_ylabel("Mean Groundwater Depth (m bgl, inverted)", color="#D55E00")
-        ax1.set_title("CHIRPS Monsoon Anomaly vs. CGWB Groundwater Depth Trend", loc="left", pad=12)
+        ax1.set_title("CHIRPS Monsoon Anomaly vs. CGWB Groundwater Depth Trend", loc="left", pad=16)
         add_footnote(mfig)
         save_png(mfig, out_png, logger)
 
-    save_plotly_dual(fig, config.OUTPUT_CHARTS / "chart_03_rainfall_vs_groundwater_trend.html", config.OUTPUT_CHARTS / "chart_03_rainfall_vs_groundwater_trend.png", _fb, logger)
+    save_plotly_html_and_native_png(fig, config.OUTPUT_CHARTS / "chart_03_rainfall_vs_groundwater_trend.html", config.OUTPUT_CHARTS / "chart_03_rainfall_vs_groundwater_trend.png", _native_png, logger)
 
 
 def build_chart4_moran_forest(gdf: gpd.GeoDataFrame, logger: logging.Logger) -> None:
+    gdf = ensure_projected(gdf)
     cp = config.OUTPUT_TABLES / "regression_coefficients.csv"
     if not cp.exists() or gdf[["ap_subsidy_rs_per_paddy_ha", "viirs_ntl_cagr_pct"]].dropna().shape[0] < 10:
         logger.warning("Chart 4 skipped: missing regression coefficients or block metrics.")
         return
+
     sub = gdf.dropna(subset=["ap_subsidy_rs_per_paddy_ha", "viirs_ntl_cagr_pct"]).reset_index(drop=True)
     wq = Queen.from_dataframe(sub, use_index=False)
     if wq.islands:
@@ -403,25 +524,29 @@ def build_chart4_moran_forest(gdf: gpd.GeoDataFrame, logger: logging.Logger) -> 
         fig.add_trace(go.Scatter(x=mc["beta"], y=mc["variable"], mode="markers", error_x=dict(type="data", array=1.96 * mc["std_err"], visible=True), name=mdl), row=1, col=2)
     fig.update_layout(title="Spatial Autocorrelation & Regression Forest Plot", template="plotly_white")
 
-    def _fb(out_png: Path) -> None:
-        mfig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.5, 6))
-        ax1.scatter(xs, wys, color="#0072B2", alpha=0.72)
-        ax1.plot(lx, sl * lx + ic, color="#D55E00", lw=2.2, label=f"Moran slope={sl:.3f}")
+    def _native_png(out_png: Path) -> None:
+        mfig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.5, 6.5))
+        ax1.scatter(xs, wys, color="#0072B2", alpha=0.75, s=38)
+        ax1.plot(lx, sl * lx + ic, color="#D55E00", lw=2.2, label=f"Moran slope = {sl:.3f}")
         ax1.axhline(0, color="#94a3b8", ls="--", lw=0.8); ax1.axvline(0, color="#94a3b8", ls="--", lw=0.8)
-        ax1.set_xlabel("Std. AP Subsidy (₹/ha)"); ax1.set_ylabel("Spatial Lag of NTL CAGR"); ax1.legend()
-        ax1.set_title("Bivariate Moran Scatterplot", loc="left")
+        ax1.set_xlabel("Std. AP Subsidy (₹/ha)"); ax1.set_ylabel("Spatial Lag of NTL CAGR"); ax1.legend(frameon=True)
+        ax1.set_title("Bivariate Moran Scatterplot", loc="left", pad=12)
 
         vlist = list(y1c["variable"].unique())
         yp = np.arange(len(vlist))
-        for off, (mdl, col) in zip((-0.2, 0, 0.2), (("OLS", "#64748b"), ("SLM", "#0072B2"), ("SEM", "#009E73"))):
+        for off, (mdl, col) in zip((-0.22, 0, 0.22), (("OLS", "#64748b"), ("SLM", "#0072B2"), ("SEM", "#009E73"))):
             mc = y1c[y1c["model"] == mdl].set_index("variable").reindex(vlist)
-            ax2.errorbar(mc["beta"], yp + off, xerr=1.96 * mc["std_err"], fmt="o", color=col, capsize=3, label=mdl)
-        ax2.axvline(0, color="#0f172a", ls="--", lw=0.8); ax2.set_yticks(yp); ax2.set_yticklabels(vlist); ax2.legend()
-        ax2.set_title("OLS vs. Spatial Model Coefficients (95% CI)", loc="left")
+            ax2.errorbar(mc["beta"], yp + off, xerr=1.96 * mc["std_err"], fmt="o", color=col, capsize=3.5, label=mdl)
+        ax2.axvline(0, color="#0f172a", ls="--", lw=0.9)
+        ax2.set_yticks(yp); ax2.set_yticklabels(vlist)
+        ax2.set_xlabel("Coefficient Estimate (95% CI)")
+        ax2.legend(loc="upper right", frameon=True)
+        ax2.set_title("OLS vs. Spatial Model Coefficients", loc="left", pad=12)
+        mfig.tight_layout(rect=[0, 0.04, 1, 1])
         add_footnote(mfig)
         save_png(mfig, out_png, logger)
 
-    save_plotly_dual(fig, config.OUTPUT_CHARTS / "chart_04_moran_and_regression_forest.html", config.OUTPUT_CHARTS / "chart_04_moran_and_regression_forest.png", _fb, logger)
+    save_plotly_html_and_native_png(fig, config.OUTPUT_CHARTS / "chart_04_moran_and_regression_forest.html", config.OUTPUT_CHARTS / "chart_04_moran_and_regression_forest.png", _native_png, logger)
 
 
 def build_chart5_subsidy_sensitivity(logger: logging.Logger) -> None:
@@ -435,20 +560,23 @@ def build_chart5_subsidy_sensitivity(logger: logging.Logger) -> None:
     pn = sens.pivot(index="diversion_rate", columns="incentive_rs_per_ha", values="net_state_fiscal_impact_cr")
     pg = sens.pivot(index="diversion_rate", columns="incentive_rs_per_ha", values="gw_saved_mcm")
 
-    cats = ["AP Subsidy (₹7,715 Cr)", "Non-AP Power Subsidy", "Industrial Incentives (₹500 Cr)"]
+    cats = ["AP Subsidy\n(₹7,715 Cr)", "Non-AP Power\nSubsidy", "Industrial Incentives\n(₹500 Cr)"]
     vals = [float(bm["ap_subsidy_cr"]), float(bm["total_power_subsidy_cr"]) - float(bm["ap_subsidy_cr"]), float(bm["industrial_policy_incentive_cr"])]
 
     fig = make_subplots(rows=1, cols=2, subplot_titles=("FY 2026–27 Power vs. Industry Budget", "3x3 Policy Sensitivity (Net State ₹ Cr)"))
-    fig.add_trace(go.Bar(x=cats, y=vals, marker_color=["#D55E00", "#94a3b8", "#009E73"]), row=1, col=1)
+    fig.add_trace(go.Bar(x=[c.replace("\n", " ") for c in cats], y=vals, marker_color=["#D55E00", "#94a3b8", "#009E73"]), row=1, col=1)
     fig.add_trace(go.Heatmap(z=pn.values, x=[f"₹{int(c):,}/ha" for c in pn.columns], y=[f"{int(r*100)}%" for r in pn.index], colorscale="RdBu", zmid=0), row=1, col=2)
     fig.update_layout(title="Subsidy Asymmetry & 50:50 Diversification Sensitivity", template="plotly_white", showlegend=False)
 
-    def _fb(out_png: Path) -> None:
-        mfig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.5, 5.8))
-        bars = ax1.bar(cats, vals, color=["#D55E00", "#94a3b8", "#009E73"])
+    def _native_png(out_png: Path) -> None:
+        mfig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.5, 6.2))
+        x_pos = np.arange(len(cats))
+        bars = ax1.bar(x_pos, vals, color=["#D55E00", "#94a3b8", "#009E73"], width=0.55)
         for b in bars:
-            ax1.text(b.get_x() + b.get_width() / 2, b.get_height() + 140, f"₹{b.get_height():,.0f} Cr", ha="center", fontsize=8.5, fontweight="bold")
-        ax1.set_ylim(0, max(vals) * 1.18); ax1.set_ylabel("₹ Crore"); ax1.set_title("FY 2026–27 Subsidy Asymmetry (15.4x)", loc="left")
+            ax1.text(b.get_x() + b.get_width() / 2, b.get_height() + 140, f"₹{b.get_height():,.0f} Cr", ha="center", fontsize=9.5, fontweight="bold")
+        ax1.set_xticks(x_pos); ax1.set_xticklabels(cats, rotation=10, ha="right")
+        ax1.set_ylim(0, max(vals) * 1.18); ax1.set_ylabel("Budgeted Outlay (₹ Crore)")
+        ax1.set_title("FY 2026–27 Subsidy Asymmetry (15.4x)", loc="left", pad=12)
 
         vmax = max(float(np.max(np.abs(pn.values))), 1.0)
         im = ax2.imshow(pn.values, cmap="RdBu", vmin=-vmax, vmax=vmax)
@@ -456,17 +584,18 @@ def build_chart5_subsidy_sensitivity(logger: logging.Logger) -> None:
         ax2.set_yticks(range(pn.shape[0])); ax2.set_yticklabels([f"{int(r*100)}% shift" for r in pn.index])
         for i in range(pn.shape[0]):
             for j in range(pn.shape[1]):
-                ax2.text(j, i, f"₹{pn.iloc[i,j]:,.0f} Cr\n({pg.iloc[i,j]:,.0f} MCM)", ha="center", va="center", fontsize=8.5, fontweight="bold")
-        ax2.set_title("3x3 ICRIER 50:50 Sensitivity Matrix", loc="left")
-        mfig.colorbar(im, ax=ax2, shrink=0.8, label="Net State Fiscal Impact (₹ Cr)")
+                ax2.text(j, i, f"₹{pn.iloc[i,j]:,.0f} Cr\n({pg.iloc[i,j]:,.0f} MCM)", ha="center", va="center", fontsize=9.2, fontweight="bold", color="#0f172a")
+        ax2.set_title("3x3 ICRIER 50:50 Sensitivity Matrix", loc="left", pad=12)
+        mfig.colorbar(im, ax=ax2, shrink=0.82, label="Net State Fiscal Impact (₹ Cr)")
+        mfig.tight_layout(rect=[0, 0.04, 1, 1])
         add_footnote(mfig)
         save_png(mfig, out_png, logger)
 
-    save_plotly_dual(fig, config.OUTPUT_CHARTS / "chart_05_subsidy_asymmetry_and_sensitivity.html", config.OUTPUT_CHARTS / "chart_05_subsidy_asymmetry_and_sensitivity.png", _fb, logger)
+    save_plotly_html_and_native_png(fig, config.OUTPUT_CHARTS / "chart_05_subsidy_asymmetry_and_sensitivity.html", config.OUTPUT_CHARTS / "chart_05_subsidy_asymmetry_and_sensitivity.png", _native_png, logger)
 
 
 # ---------------------------------------------------------------------------
-# Report & Scorecard Table PNG
+# Report, Scorecard Table PNG, Docs Mirror & Pillow Image Audit
 # ---------------------------------------------------------------------------
 def build_report_and_scorecard(logger: logging.Logger) -> None:
     def _csv(name: str) -> Optional[pd.DataFrame]:
@@ -476,23 +605,23 @@ def build_report_and_scorecard(logger: logging.Logger) -> None:
     sc = _csv("hypothesis_scorecard.csv")
     t10 = _csv("block_repurposing_top10.csv")
     if sc is not None and t10 is not None:
-        fig = plt.figure(figsize=(14, 9.5))
-        gs = fig.add_gridspec(2, 1, height_ratios=[1.0, 1.6], hspace=0.25)
-        ax1 = fig.add_subplot(gs[0]); ax1.axis("off"); ax1.set_title("Hypotheses Scorecard (H1–H4)", loc="left")
+        fig = plt.figure(figsize=(14.5, 9.8))
+        gs = fig.add_gridspec(2, 1, height_ratios=[1.0, 1.65], hspace=0.28)
+        ax1 = fig.add_subplot(gs[0]); ax1.axis("off"); ax1.set_title("Hypotheses Scorecard (H1–H4)", loc="left", fontsize=14, fontweight="bold")
         scd = sc.copy()
         scd["statistic"] = scd["statistic"].map(lambda v: f"{v:,.3f}" if pd.notna(v) else "—")
         scd["p_value"] = scd["p_value"].map(lambda v: f"{v:.4g}" if pd.notna(v) else "—")
         t1 = ax1.table(cellText=scd.values, colLabels=["Hypothesis", "Test", "Statistic", "p-value", "Verdict"], loc="center", cellLoc="left")
-        t1.auto_set_font_size(False); t1.set_fontsize(8.5); t1.scale(1.0, 1.55)
+        t1.auto_set_font_size(False); t1.set_fontsize(9); t1.scale(1.0, 1.6)
 
-        ax2 = fig.add_subplot(gs[1]); ax2.axis("off"); ax2.set_title("Top 10 Priority Blocks (MCM Saved / ₹ Cr)", loc="left")
+        ax2 = fig.add_subplot(gs[1]); ax2.axis("off"); ax2.set_title("Top 10 Priority Blocks (MCM Saved / ₹ Cr)", loc="left", fontsize=14, fontweight="bold")
         t10s = t10[["block_name", "district_name", "paddy_ha", "mean_gwl_m", "ap_subsidy_rs_per_paddy_ha", "gw_saved_mcm", "net_state_fiscal_impact_cr", "gw_saved_mcm_per_cr"]].copy()
         for c in ("paddy_ha", "ap_subsidy_rs_per_paddy_ha"):
             t10s[c] = t10s[c].map(lambda v: f"{v:,.0f}")
         for c in ("mean_gwl_m", "gw_saved_mcm", "net_state_fiscal_impact_cr", "gw_saved_mcm_per_cr"):
             t10s[c] = t10s[c].map(lambda v: f"{v:,.2f}")
         t2 = ax2.table(cellText=t10s.values, colLabels=["Block", "District", "Paddy ha", "GWL m", "Subsidy ₹/ha", "GW MCM", "Net ₹ Cr", "MCM/Cr"], loc="center", cellLoc="center")
-        t2.auto_set_font_size(False); t2.set_fontsize(8.2); t2.scale(1.0, 1.45)
+        t2.auto_set_font_size(False); t2.set_fontsize(8.8); t2.scale(1.0, 1.5)
         add_footnote(fig)
         save_png(fig, config.SCORECARD_PNG, logger)
 
@@ -539,24 +668,29 @@ def build_report_and_scorecard(logger: logging.Logger) -> None:
 
 
 def mirror_outputs_to_docs(logger: logging.Logger) -> None:
-    """Mirror generated PNG & HTML visuals from output/ into docs/ for GitHub Pages."""
+    """Copy verified PNGs and HTMLs into docs/{maps,charts}/{png,html}/."""
     config.DOCS_NOJEKYLL.touch(exist_ok=True)
-    for src_dir, dst_dir in (
-        (config.OUTPUT_MAPS, config.DOCS_MAPS),
-        (config.OUTPUT_CHARTS, config.DOCS_CHARTS),
+    for src_dir, dst_png, dst_html in (
+        (config.OUTPUT_MAPS, config.DOCS_MAPS_PNG, config.DOCS_MAPS_HTML),
+        (config.OUTPUT_CHARTS, config.DOCS_CHARTS_PNG, config.DOCS_CHARTS_HTML),
     ):
-        dst_dir.mkdir(parents=True, exist_ok=True)
+        dst_png.mkdir(parents=True, exist_ok=True)
+        dst_html.mkdir(parents=True, exist_ok=True)
         if src_dir.exists():
             for f in src_dir.iterdir():
-                if f.is_file() and f.suffix.lower() in (".png", ".html"):
-                    shutil.copy2(f, dst_dir / f.name)
+                if not f.is_file():
+                    continue
+                if f.suffix.lower() == ".png":
+                    shutil.copy2(f, dst_png / f.name)
+                elif f.suffix.lower() == ".html":
+                    shutil.copy2(f, dst_html / f.name)
+
     if config.SCORECARD_PNG.exists():
         shutil.copy2(config.SCORECARD_PNG, config.DOCS_DIR / config.SCORECARD_PNG.name)
-    logger.info("Mirrored maps, charts, and scorecard PNG into %s", config.DOCS_DIR)
+    logger.info("Synced PNGs and HTMLs into docs/maps/{png,html}/ and docs/charts/{png,html}/.")
 
 
 def build_docs_dashboard(logger: logging.Logger) -> None:
-    """Generate deployment-ready docs/index.html for GitHub Pages."""
     config.DOCS_NOJEKYLL.touch(exist_ok=True)
     html = """<!DOCTYPE html>
 <html lang="en">
@@ -604,32 +738,32 @@ def build_docs_dashboard(logger: logging.Logger) -> None:
         <div class="card">
           <h2>1. Paddy Monoculture &amp; Groundwater Stress</h2>
           <p>SAR + Optical paddy cropland share paired with kriged/IDW CGWB groundwater depth (m bgl) and GWSI.</p>
-          <iframe src="maps/map_01_paddy_groundwater_stress.html" loading="lazy"></iframe>
-          <a class="dl-btn" href="maps/map_01_paddy_groundwater_stress.png" download>Download 300 DPI PNG</a>
+          <iframe src="maps/html/map_01_paddy_groundwater_stress.html" loading="lazy"></iframe>
+          <a class="dl-btn" href="maps/png/map_01_paddy_groundwater_stress.png" download>Download 300 DPI PNG</a>
         </div>
         <div class="card">
           <h2>2. Industrial Corridors, Substations &amp; Proximity</h2>
           <p>2/5/10 km rings around 6 hubs, OSM substations, NH-44/rail corridors, and block distance gradient.</p>
-          <iframe src="maps/map_02_proximity_industrial_corridors.html" loading="lazy"></iframe>
-          <a class="dl-btn" href="maps/map_02_proximity_industrial_corridors.png" download>Download 300 DPI PNG</a>
+          <iframe src="maps/html/map_02_proximity_industrial_corridors.html" loading="lazy"></iframe>
+          <a class="dl-btn" href="maps/png/map_02_proximity_industrial_corridors.png" download>Download 300 DPI PNG</a>
         </div>
         <div class="card">
           <h2>3. AP Power Subsidy Intensity vs. Industrial NTL Growth</h2>
           <p>3x3 bivariate choropleth of AP subsidy (₹/paddy ha) against 2014–2026 masked industrial VIIRS CAGR.</p>
-          <iframe src="maps/map_03_bivariate_subsidy_vs_growth.html" loading="lazy"></iframe>
-          <a class="dl-btn" href="maps/map_03_bivariate_subsidy_vs_growth.png" download>Download 300 DPI PNG</a>
+          <iframe src="maps/html/map_03_bivariate_subsidy_vs_growth.html" loading="lazy"></iframe>
+          <a class="dl-btn" href="maps/png/map_03_bivariate_subsidy_vs_growth.png" download>Download 300 DPI PNG</a>
         </div>
         <div class="card">
           <h2>4. Bivariate LISA Spatial Clusters (p &lt; 0.05)</h2>
           <p>Queen contiguity local Moran clusters isolating High-Low and High-High subsidy-industry regimes.</p>
-          <iframe src="maps/map_04_bivariate_lisa_clusters.html" loading="lazy"></iframe>
-          <a class="dl-btn" href="maps/map_04_bivariate_lisa_clusters.png" download>Download 300 DPI PNG</a>
+          <iframe src="maps/html/map_04_bivariate_lisa_clusters.html" loading="lazy"></iframe>
+          <a class="dl-btn" href="maps/png/map_04_bivariate_lisa_clusters.png" download>Download 300 DPI PNG</a>
         </div>
         <div class="card">
           <h2>5. ICRIER 50:50 Policy Repurposing Priority Blocks</h2>
           <p>Top 25% stressed blocks ranked by MCM groundwater saved per ₹1 Cr state fiscal outlay (30% shift @ ₹35k/ha).</p>
-          <iframe src="maps/map_05_policy_repurposing_priority.html" loading="lazy"></iframe>
-          <a class="dl-btn" href="maps/map_05_policy_repurposing_priority.png" download>Download 300 DPI PNG</a>
+          <iframe src="maps/html/map_05_policy_repurposing_priority.html" loading="lazy"></iframe>
+          <a class="dl-btn" href="maps/png/map_05_policy_repurposing_priority.png" download>Download 300 DPI PNG</a>
         </div>
       </div>
     </section>
@@ -638,32 +772,32 @@ def build_docs_dashboard(logger: logging.Logger) -> None:
         <div class="card">
           <h2>1. Industrial Growth vs. Hub Proximity</h2>
           <p>VIIRS NTL CAGR (2014–2026) and SHRUG manufacturing employment change across distance bands.</p>
-          <iframe src="charts/chart_01_growth_vs_proximity.html" loading="lazy"></iframe>
-          <a class="dl-btn" href="charts/chart_01_growth_vs_proximity.png" download>Download 300 DPI PNG</a>
+          <iframe src="charts/html/chart_01_growth_vs_proximity.html" loading="lazy"></iframe>
+          <a class="dl-btn" href="charts/png/chart_01_growth_vs_proximity.png" download>Download 300 DPI PNG</a>
         </div>
         <div class="card">
           <h2>2. VIIRS Industrial Radiance: Feb–Mar vs. Jun–Jul</h2>
           <p>Seasonal power-curtailment proxy contrasting clean Feb–Mar baselines with peak paddy Jun–Jul.</p>
-          <iframe src="charts/chart_02_viirs_seasonal_dips.html" loading="lazy"></iframe>
-          <a class="dl-btn" href="charts/chart_02_viirs_seasonal_dips.png" download>Download 300 DPI PNG</a>
+          <iframe src="charts/html/chart_02_viirs_seasonal_dips.html" loading="lazy"></iframe>
+          <a class="dl-btn" href="charts/png/chart_02_viirs_seasonal_dips.png" download>Download 300 DPI PNG</a>
         </div>
         <div class="card">
           <h2>3. CHIRPS Monsoon Anomaly vs. Groundwater Trend</h2>
           <p>Rainfall-aquifer decoupling trajectory testing anthropogenic tubewell depletion.</p>
-          <iframe src="charts/chart_03_rainfall_vs_groundwater_trend.html" loading="lazy"></iframe>
-          <a class="dl-btn" href="charts/chart_03_rainfall_vs_groundwater_trend.png" download>Download 300 DPI PNG</a>
+          <iframe src="charts/html/chart_03_rainfall_vs_groundwater_trend.html" loading="lazy"></iframe>
+          <a class="dl-btn" href="charts/png/chart_03_rainfall_vs_groundwater_trend.png" download>Download 300 DPI PNG</a>
         </div>
         <div class="card">
           <h2>4. Bivariate Moran &amp; Spatial Regression Forest Plot</h2>
           <p>OLS, Spatial Lag (SLM), and Spatial Error (SEM) coefficient estimates with 95% confidence intervals.</p>
-          <iframe src="charts/chart_04_moran_and_regression_forest.html" loading="lazy"></iframe>
-          <a class="dl-btn" href="charts/chart_04_moran_and_regression_forest.png" download>Download 300 DPI PNG</a>
+          <iframe src="charts/html/chart_04_moran_and_regression_forest.html" loading="lazy"></iframe>
+          <a class="dl-btn" href="charts/png/chart_04_moran_and_regression_forest.png" download>Download 300 DPI PNG</a>
         </div>
         <div class="card">
           <h2>5. Fiscal Asymmetry &amp; 3x3 Policy Sensitivity</h2>
           <p>₹7,715 Cr AP subsidy vs. ₹500 Cr industry incentives alongside ICRIER 50:50 sensitivity matrix.</p>
-          <iframe src="charts/chart_05_subsidy_asymmetry_and_sensitivity.html" loading="lazy"></iframe>
-          <a class="dl-btn" href="charts/chart_05_subsidy_asymmetry_and_sensitivity.png" download>Download 300 DPI PNG</a>
+          <iframe src="charts/html/chart_05_subsidy_asymmetry_and_sensitivity.html" loading="lazy"></iframe>
+          <a class="dl-btn" href="charts/png/chart_05_subsidy_asymmetry_and_sensitivity.png" download>Download 300 DPI PNG</a>
         </div>
       </div>
     </section>
@@ -693,7 +827,6 @@ def build_docs_dashboard(logger: logging.Logger) -> None:
 
 
 def update_readme_findings(logger: logging.Logger) -> None:
-    """Populate README.md numerical findings section directly from output/tables/."""
     readme_path = config.BASE_DIR / "README.md"
     if not readme_path.exists():
         return
@@ -727,12 +860,51 @@ def update_readme_findings(logger: logging.Logger) -> None:
 
     content = readme_path.read_text(encoding="utf-8")
     pattern = re.compile(r"<!-- AUTO-SUMMARY-START -->.*?<!-- AUTO-SUMMARY-END -->", re.S)
-    if pattern.search(content):
-        content = pattern.sub(block, content)
-    else:
-        content = content.rstrip() + "\n\n" + block + "\n"
+    content = pattern.sub(block, content) if pattern.search(content) else content.rstrip() + "\n\n" + block + "\n"
     readme_path.write_text(content, encoding="utf-8")
     logger.info("Updated README.md with computed findings from output/tables/.")
+
+
+def verify_all_pngs(logger: logging.Logger) -> bool:
+    """Audit every PNG via Pillow for integrity, pixel dimensions, file size, and non-uniformity."""
+    png_dirs = [
+        config.OUTPUT_MAPS, config.OUTPUT_CHARTS, config.OUTPUT_REPORT,
+        config.DOCS_MAPS_PNG, config.DOCS_CHARTS_PNG,
+    ]
+    pngs: List[Path] = []
+    for d in png_dirs:
+        if d.exists():
+            pngs.extend(sorted(d.glob("*.png")))
+
+    print(f"\n{'Filename':<46} | {'Dimensions (px)':<16} | {'Size (KB)':>10} | {'Status'}")
+    print("-" * 88)
+    all_ok = len(pngs) > 0
+    for p in pngs:
+        kb = p.stat().st_size / 1024.0
+        dims = "0x0"
+        status = "FAIL"
+        try:
+            with Image.open(p) as im:
+                im.verify()
+            with Image.open(p) as im:
+                w, h = im.size
+                dims = f"{w}x{h}"
+                thumb = im.convert("RGB").resize((200, 200))
+                arr = np.asarray(thumb).reshape(-1, 3)
+                _, counts = np.unique(arr, axis=0, return_counts=True)
+                uniform_ratio = float(counts.max()) / float(len(arr))
+                if kb > 1.0 and w >= 600 and h >= 400 and uniform_ratio <= 0.95:
+                    status = "PASS"
+                else:
+                    status = f"FAIL (uniform={uniform_ratio:.1%})"
+        except Exception as exc:
+            status = f"FAIL ({exc})"
+        if status != "PASS":
+            all_ok = False
+        rel = str(p.relative_to(config.BASE_DIR))
+        print(f"{rel:<46} | {dims:<16} | {kb:10.2f} | {status}")
+    print("-" * 88)
+    return all_ok
 
 
 # ---------------------------------------------------------------------------
@@ -746,8 +918,8 @@ def main() -> int:
         logger.error("Missing %s. Run Stage 03 first.", config.ANALYSIS_BLOCKS_GPKG)
         return 1
 
-    gdf = gpd.read_file(config.ANALYSIS_BLOCKS_GPKG).to_crs(config.CRS)
-    dist = gdf[["district_name", "geometry"]].dissolve(by="district_name", as_index=False)
+    gdf = ensure_projected(gpd.read_file(config.ANALYSIS_BLOCKS_GPKG))
+    dist = ensure_projected(gdf[["district_name", "geometry"]].dissolve(by="district_name", as_index=False))
 
     build_map1_paddy_gw(gdf, dist, logger)
     build_map2_proximity_corridors(gdf, dist, logger)
@@ -765,8 +937,10 @@ def main() -> int:
     mirror_outputs_to_docs(logger)
     build_docs_dashboard(logger)
     update_readme_findings(logger)
-    logger.info("Stage 04 completed.")
-    return 0
+
+    png_ok = verify_all_pngs(logger)
+    logger.info("Stage 04 completed (PNG audit pass=%s).", png_ok)
+    return 0 if png_ok else 1
 
 
 if __name__ == "__main__":

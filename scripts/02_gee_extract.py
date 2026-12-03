@@ -76,8 +76,12 @@ def _map_to_local_blocks(
         return pd.DataFrame({"block_uid": blocks_gdf["block_uid"]})
 
     if is_custom and join_key in gee_df.columns:
-        gee_df[join_key] = gee_df[join_key].astype(str)
-        res = blocks_gdf[["block_uid"]].merge(gee_df.drop_duplicates(join_key), left_on="block_uid", right_on=join_key, how="left")
+        gee_df[join_key] = gee_df[join_key].astype(str).str.strip().str.replace(r"\.0$", "", regex=True).str.upper()
+        blocks_norm = blocks_gdf[["block_uid"]].copy()
+        blocks_norm["_uid_norm"] = blocks_norm["block_uid"].astype(str).str.strip().str.replace(r"\.0$", "", regex=True).str.upper()
+        res = blocks_norm.merge(gee_df.drop_duplicates(join_key), left_on="_uid_norm", right_on=join_key, how="left").drop(columns=["_uid_norm"])
+        matched = res[gee_df.columns.difference([join_key])[0]].notna().sum() if len(gee_df.columns) > 1 else len(res)
+        logger.info("GEE custom asset join match rate: %d / %d blocks (%.1f%%)", matched, len(res), 100.0 * matched / max(len(res), 1))
         return res
 
     # Map GAUL level2 polygons to local block centroids and scale area totals proportionally

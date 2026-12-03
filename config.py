@@ -50,8 +50,10 @@ OUTPUT_REPORT: Path = OUTPUT_DIR / "report"
 DOCS_DIR: Path = BASE_DIR / "docs"
 DOCS_NOJEKYLL: Path = DOCS_DIR / ".nojekyll"
 DOCS_INDEX_HTML: Path = DOCS_DIR / "index.html"
-DOCS_MAPS: Path = DOCS_DIR / "maps"
-DOCS_CHARTS: Path = DOCS_DIR / "charts"
+DOCS_MAPS_PNG: Path = DOCS_DIR / "maps" / "png"
+DOCS_MAPS_HTML: Path = DOCS_DIR / "maps" / "html"
+DOCS_CHARTS_PNG: Path = DOCS_DIR / "charts" / "png"
+DOCS_CHARTS_HTML: Path = DOCS_DIR / "charts" / "html"
 
 ALL_PROJECT_DIRS: List[Path] = [
     BASE_DIR,
@@ -62,8 +64,10 @@ ALL_PROJECT_DIRS: List[Path] = [
     OUTPUT_CHARTS,
     OUTPUT_TABLES,
     OUTPUT_REPORT,
-    DOCS_MAPS,
-    DOCS_CHARTS,
+    DOCS_MAPS_PNG,
+    DOCS_MAPS_HTML,
+    DOCS_CHARTS_PNG,
+    DOCS_CHARTS_HTML,
 ]
 
 CANONICAL_SCRIPTS: Tuple[str, ...] = (
@@ -257,7 +261,7 @@ def cleanup_legacy_artifacts(clean_data: bool = False) -> None:
                 item.unlink()
 
     if clean_data:
-        for target in (DATA_DIR, OUTPUT_DIR, DOCS_MAPS, DOCS_CHARTS):
+        for target in (DATA_DIR, OUTPUT_DIR, DOCS_DIR / "maps", DOCS_DIR / "charts"):
             if target.exists():
                 shutil.rmtree(target, ignore_errors=False)
 

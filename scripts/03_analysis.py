@@ -550,18 +550,24 @@ def main() -> int:
     blocks["block_uid"] = blocks["block_uid"].astype(str)
 
     # Merge GEE block metrics (Stage 02)
+    blocks["_uid_norm"] = blocks["block_uid"].astype(str).str.strip().str.replace(r"\.0$", "", regex=True).str.upper()
     if config.GEE_BLOCK_METRICS_CSV.exists():
         gee_df = pd.read_csv(config.GEE_BLOCK_METRICS_CSV)
-        gee_df["block_uid"] = gee_df["block_uid"].astype(str)
-        drop_dup = [c for c in gee_df.columns if c in blocks.columns and c != "block_uid"]
-        blocks = blocks.merge(gee_df.drop(columns=drop_dup, errors="ignore"), on="block_uid", how="left")
+        gee_df["_uid_norm"] = gee_df["block_uid"].astype(str).str.strip().str.replace(r"\.0$", "", regex=True).str.upper()
+        drop_dup = [c for c in gee_df.columns if c in blocks.columns and c != "_uid_norm"]
+        blocks = blocks.merge(gee_df.drop(columns=drop_dup, errors="ignore").drop_duplicates("_uid_norm"), on="_uid_norm", how="left")
+        m_gee = blocks["paddy_ha"].notna().sum() if "paddy_ha" in blocks.columns else 0
+        logger.info("Join match rate [GEE agri]: %d / %d blocks (%.1f%%)", m_gee, len(blocks), 100.0 * m_gee / max(len(blocks), 1))
     else:
         logger.warning("GEE block metrics CSV missing; verify Stage 02 ran.")
 
     # Merge VIIRS block metrics & compute hub summary
     if config.GEE_VIIRS_BLOCKS_PANEL_CSV.exists():
         v_blk = compute_viirs_summary(pd.read_csv(config.GEE_VIIRS_BLOCKS_PANEL_CSV), "block_uid")
-        blocks = blocks.merge(v_blk, on="block_uid", how="left")
+        v_blk["_uid_norm"] = v_blk["block_uid"].astype(str).str.strip().str.replace(r"\.0$", "", regex=True).str.upper()
+        blocks = blocks.merge(v_blk.drop(columns=["block_uid"]).drop_duplicates("_uid_norm"), on="_uid_norm", how="left")
+        m_viirs = blocks["viirs_ntl_cagr_pct"].notna().sum() if "viirs_ntl_cagr_pct" in blocks.columns else 0
+        logger.info("Join match rate [GEE VIIRS]: %d / %d blocks (%.1f%%)", m_viirs, len(blocks), 100.0 * m_viirs / max(len(blocks), 1))
     hub_summary = compute_viirs_summary(pd.read_csv(config.GEE_VIIRS_HUBS_PANEL_CSV), "hub_name") if config.GEE_VIIRS_HUBS_PANEL_CSV.exists() else pd.DataFrame()
     if not hub_summary.empty:
         hub_summary.to_csv(config.OUTPUT_TABLES / "viirs_hubs_summary.csv", index=False)
@@ -579,6 +585,8 @@ def main() -> int:
             if "mfg_emp_2005" in sblk.columns and "mfg_emp_chg_05_13" in sblk.columns:
                 sblk["mfg_emp_pct_chg_05_13"] = np.where(sblk["mfg_emp_2005"] > 0, 100.0 * sblk["mfg_emp_chg_05_13"] / sblk["mfg_emp_2005"], np.nan)
             blocks = blocks.merge(sblk, on="block_uid", how="left")
+            logger.info("Join match rate [SHRUG]: %d / %d blocks (%.1f%%)", len(sblk), len(blocks), 100.0 * len(sblk) / max(len(blocks), 1))
+    blocks = blocks.drop(columns=["_uid_norm"], errors="ignore")
 
     blocks["tubewell_share"] = blocks["tubewell_share"].fillna(0.72).clip(0.0, 1.0) if "tubewell_share" in blocks.columns else 0.72
     blocks["paddy_ha"] = blocks["paddy_ha"].fillna(0.0).clip(lower=0.0) if "paddy_ha" in blocks.columns else 0.0

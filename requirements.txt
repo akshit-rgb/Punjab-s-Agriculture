@@ -26,6 +26,7 @@ pymannkendall>=1.4.3
 mapclassify>=2.6.1
 matplotlib>=3.8.2
 seaborn>=0.13.2
+Pillow>=10.0.0
 folium>=0.16.0
 plotly>=6.1.1
 kaleido>=1.0.0
