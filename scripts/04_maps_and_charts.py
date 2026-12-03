@@ -371,29 +371,59 @@ def build_map5_priority(gdf: gpd.GeoDataFrame, dist: gpd.GeoDataFrame, logger: l
     gdf = ensure_projected(gdf)
     dist = ensure_projected(dist)
 
+    pri_raw = gdf[gdf["is_priority_block"] == 1].copy()
+    if not pri_raw.empty:
+        pri_raw["block_name_canon"] = (
+            pri_raw["block_name"].astype(str).str.replace(r"\s*\(\d+\)\s*$", "", regex=True).str.strip()
+        )
+        pri = pri_raw.dissolve(
+            by=["district_name", "block_name_canon"],
+            aggfunc={
+                "paddy_ha": "sum",
+                "gw_saved_mcm": "sum",
+                "power_saved_mu": "sum",
+                "net_state_fiscal_impact_cr": "sum",
+            },
+            as_index=False,
+        )
+        pri["block_name"] = pri["block_name_canon"]
+        pri["is_priority_block"] = 1
+    else:
+        pri = pri_raw
+
     fig, ax = plt.subplots(figsize=(11.5, 10.5))
     div = make_axes_locatable(ax)
     cax = div.append_axes("right", size="3.2%", pad=0.14)
     gdf[gdf["is_priority_block"] == 0].plot(ax=ax, color="#f1f5f9", edgecolor="#cbd5e1", lw=0.35)
-    pri = gdf[gdf["is_priority_block"] == 1]
-    if not pri.empty and pri["gw_saved_mcm_per_cr"].notna().any():
-        pri.plot(ax=ax, column="gw_saved_mcm_per_cr", cmap="viridis", edgecolor="#334155", lw=0.5, legend=True, cax=cax, legend_kwds={"label": "Groundwater Saved (MCM per ₹ Crore State Outlay)"})
+    if not pri.empty and pri["net_state_fiscal_impact_cr"].notna().any():
+        pri.plot(
+            ax=ax, column="net_state_fiscal_impact_cr", cmap="viridis",
+            edgecolor="#334155", lw=0.55, legend=True, cax=cax,
+            legend_kwds={"label": "Net State Fiscal Benefit (₹ Crore @ 50:50 ICRIER)"},
+        )
     else:
         cax.set_axis_off()
     dist.boundary.plot(ax=ax, color="#0f172a", lw=0.8)
     plot_hub_callouts(ax)
-    decorate_map(ax, gdf, "ICRIER 50:50 Policy Repurposing Priority Blocks", "Top 25% subsidy-intensive blocks ranked by MCM saved per ₹ Cr (30% shift @ ₹35k/ha)")
+    decorate_map(
+        ax, gdf,
+        "ICRIER 50:50 Policy Repurposing Priority Blocks",
+        "Dissolved top-quartile blocks ranked by Net State Fiscal Benefit (₹ Cr, 30% shift @ ₹35k/ha)",
+    )
     add_footnote(fig)
     save_png(fig, config.OUTPUT_MAPS / "map_05_policy_repurposing_priority.png", logger)
 
-    s4326 = simplify_4326(gdf, ["block_name", "district_name", "is_priority_block", "gw_saved_mcm", "net_state_fiscal_impact_cr", "gw_saved_mcm_per_cr"])
-    vmax = max(float(s4326["gw_saved_mcm_per_cr"].max()), 1e-6)
+    non_pri = gdf[gdf["is_priority_block"] == 0][["block_name", "district_name", "is_priority_block", "paddy_ha", "gw_saved_mcm", "power_saved_mu", "net_state_fiscal_impact_cr", "geometry"]].copy()
+    pri_keep = pri[["block_name", "district_name", "is_priority_block", "paddy_ha", "gw_saved_mcm", "power_saved_mu", "net_state_fiscal_impact_cr", "geometry"]].copy() if not pri.empty else non_pri.iloc[0:0].copy()
+    comb = gpd.GeoDataFrame(pd.concat([non_pri, pri_keep], ignore_index=True), crs=gdf.crs)
+    s4326 = simplify_4326(comb, ["block_name", "district_name", "is_priority_block", "paddy_ha", "gw_saved_mcm", "power_saved_mu", "net_state_fiscal_impact_cr"])
+    vmax = max(float(s4326.loc[s4326["is_priority_block"] == 1, "net_state_fiscal_impact_cr"].max()) if (s4326["is_priority_block"] == 1).any() else 1e-6, 1e-6)
     cmap = mpl.colormaps["viridis"]
     m = folium.Map(location=[31.05, 75.4], zoom_start=8, tiles="CartoDB positron")
     folium.GeoJson(
         s4326, name="Priority Repurposing Blocks",
-        style_function=lambda f: {"fillColor": mpl.colors.to_hex(cmap(min(float(f["properties"].get("gw_saved_mcm_per_cr") or 0) / vmax, 1.0))) if f["properties"].get("is_priority_block") else "#f1f5f9", "color": "#475569", "weight": 0.6, "fillOpacity": 0.8 if f["properties"].get("is_priority_block") else 0.4},
-        tooltip=folium.GeoJsonTooltip(fields=["block_name", "district_name", "gw_saved_mcm", "net_state_fiscal_impact_cr", "gw_saved_mcm_per_cr"], localize=True),
+        style_function=lambda f: {"fillColor": mpl.colors.to_hex(cmap(min(float(f["properties"].get("net_state_fiscal_impact_cr") or 0) / vmax, 1.0))) if f["properties"].get("is_priority_block") else "#f1f5f9", "color": "#475569", "weight": 0.6, "fillOpacity": 0.8 if f["properties"].get("is_priority_block") else 0.4},
+        tooltip=folium.GeoJsonTooltip(fields=["block_name", "district_name", "paddy_ha", "gw_saved_mcm", "power_saved_mu", "net_state_fiscal_impact_cr"], localize=True),
     ).add_to(m)
     m.save(str(config.OUTPUT_MAPS / "map_05_policy_repurposing_priority.html"))
 
@@ -849,10 +879,10 @@ def build_statistical_summary_card(logger: logging.Logger) -> None:
     t1 = ax1.table(
         cellText=rows_a,
         colLabels=["Hypothesis", "Primary Econometric / Trend Test", "N", "Estimate", "95% CI / Range", "Exact p", "Honest Verdict"],
-        colWidths=[0.18, 0.28, 0.05, 0.09, 0.14, 0.11, 0.15],
+        colWidths=[0.19, 0.25, 0.045, 0.075, 0.14, 0.10, 0.20],
         loc="center", cellLoc="left",
     )
-    t1.auto_set_font_size(False); t1.set_fontsize(8.6); t1.scale(1.0, 1.75)
+    t1.auto_set_font_size(False); t1.set_fontsize(8.3); t1.scale(1.0, 1.75)
 
     # Panel B: Key Econometric & Panel Models
     ax2 = fig.add_subplot(gs[1]); ax2.axis("off")
@@ -1038,7 +1068,7 @@ def build_full_research_study(gdf: gpd.GeoDataFrame, logger: logging.Logger) -> 
 
 **Methods:** We fuse 30 m Sentinel-1/2 paddy classification (`{tot_paddy:,.0f} ha` across `141` blocks), CHIRPS monsoon anomalies (2014–2026 vs. 2000–2020 baseline), NASA GRACE MASCON water storage (`n = {int(r_gr.get('n', 0))}`), `1,687` CGWB monitoring stations (1996–2026) paired with the CGWB 2025 Dynamic GWRA compilation (`153` assessment units / `23` districts, tagging `{n_rehab}` canal-rehabilitated blocks), WorldPop 2020 UN-adjusted population density (`mean = {mean_wp:,.1f} pop/km²`), `{tot_parcels:,}` remote-sensed agricultural parcel geometries (`farmer of filde`), SHRUG v2.2 census/economic census baselines, and OpenStreetMap industrial zones (`1,419` polygons) and grid infrastructure (`748` substations; `7,316` NH-44/rail segments) in `EPSG:32643`. VIIRS DNB industrial radiance panels (balanced `2014–2026`, `N = {int(r_dxap.get('n_obs', 1833)):,}` block-years) are winsorized at the top 1% per season and estimated with Mann-Kendall/Sen trends, Benjamini-Hochberg FDR-corrected zonal/ring comparisons, bivariate LISA (`999` permutations), Anselin-selected Spatial Lag (SLM) and Spatial Error (SEM) models (comparing collinear Full and orthogonal Low-VIF specifications), Two-Way Fixed Effects panels (plus a FY 2024–25 factory-definition threshold control), and an ICRIER 50:50 Centre-State crop-diversification simulation.
 
-**Key Findings:** (1) **H1 (Anthropogenic Depletion) — Supported:** CGWB water tables deepened monotonically (`tau = {r_cgwb['tau']:.4f}`, Sen's slope `+{r_cgwb['sens_slope']:.4f} m/yr`, `p = {_pfmt(r_cgwb['p_value'], r_cgwb.get('stars'))}`) and GRACE mass declined (`tau = {r_gr['tau']:.4f}`, `-{abs(r_gr['sens_slope']):.4f} cm/yr`, `p = {_pfmt(r_gr['p_value'], r_gr.get('stars'))}`), while CHIRPS monsoon rainfall showed no trend (`tau = {r_ch['tau']:.4f}`, `p = {_pfmt(r_ch['p_value'])} ns`); controlling for rainfall, block paddy share correlates positively with mean depth (`r = {r_pc['tau']:.4f}`, `95% CI [{r_pc['ci95_low']:.4f}, {r_pc['ci95_high']:.4f}]`, `p = {_pfmt(r_pc['p_value'], r_pc.get('stars'))}`). (2) **H2 (Seasonal Grid Crowding-Out) — {r_sc2.get('verdict', 'Partially Supported')}:** Every block exhibits lower Jun–Jul than Feb–Mar VIIRS radiance (paired diff `= {r_vp['mean_diff']:.4f}`, `95% CI [{r_vp['ci95_low']:.4f}, {r_vp['ci95_high']:.4f}]`, `p = {_pfmt(r_vp['t_p'], '***')}`), and dry monsoon shocks compress Jun–Jul radiance in Two-Way Panel FE (`beta = {r_dry['beta']:.4f}`, `SE = {r_dry['std_err']:.4f}`, `p = {_pfmt(r_dry['p_value'], r_dry.get('stars'))}`), yet the `Dry × AP Load` interaction is null (`beta = {r_dxap['beta']:.4f}`, `p = {_pfmt(r_dxap['p_value'], r_dxap.get('stars'))}`) and cross-sectional SEM absorbs AP subsidy effects (`beta = {y2_full_sem['beta']:.4f}`, `p = {_pfmt(y2_full_sem['p_value'], y2_full_sem.get('stars'))}`). (3) **H3 (Structural De-industrialization) — {r_sc3.get('verdict', 'Not Supported')}:** Full specifications suffer severe collinearity (`Max VIF = {y1_ols_s['max_vif']:.2f}`) because AP disaggregation incorporates depth and tubewell share; under Anselin `RLM-Lag`-preferred Low-VIF SLM (`Max VIF = {y1_low_ols['max_vif']:.2f}`, `RLM-Lag p = {_pfmt(y1_low_ols['rlm_lag_p'])}`), AP subsidy intensity associates positively with NTL growth (`beta = +{y1_low_slm['beta']:.4f}`, `SE = {y1_low_slm['std_err']:.4f}`, `p = {_pfmt(y1_low_slm['p_value'], y1_low_slm.get('stars'))}`), reflecting spatial co-location of wealthy agrarian and industrial corridors (`Bivariate Moran I = {m_pair_a['moran_I']:.4f}`, `p = {_pfmt(m_pair_a['p_sim'], m_pair_a.get('stars'))}`, `{int(m_pair_a['n_sig_fdr05'])}` FDR-significant blocks). (4) **H4 (Fiscal Repurposing Viability) — Supported:** Diverting `30%` of paddy across the `{int(base_pol['priority_blocks_n'])}` highest-subsidy blocks (`{base_pol['diverted_paddy_ha']:,.0f} ha`) at `₹35,000/ha` (50:50 Centre-State split = `₹{base_pol['state_share_cost_cr']:,.2f} Cr` state outlay) saves **`{base_pol['gw_saved_mcm']:,.1f} MCM`** of groundwater and **`{base_pol['power_saved_mu']:,.1f} MU`** (`₹{base_pol['state_power_subsidy_saved_cr']:,.2f} Cr` avoided power subsidy), delivering a **`+₹{base_pol['net_state_fiscal_impact_cr']:,.2f} Cr`** net state fiscal gain.
+**Key Findings:** (1) **H1 (Anthropogenic Depletion) — Supported:** CGWB water tables deepened monotonically (`tau = {r_cgwb['tau']:.4f}`, Sen's slope `+{r_cgwb['sens_slope']:.4f} m/yr`, `p = {_pfmt(r_cgwb['p_value'], r_cgwb.get('stars'))}`) and GRACE mass declined (`tau = {r_gr['tau']:.4f}`, `-{abs(r_gr['sens_slope']):.4f} cm/yr`, `p = {_pfmt(r_gr['p_value'], r_gr.get('stars'))}`), while CHIRPS monsoon rainfall showed no trend (`tau = {r_ch['tau']:.4f}`, `p = {_pfmt(r_ch['p_value'])} ns`); controlling for rainfall, block paddy share correlates positively with mean depth (`r = {r_pc['tau']:.4f}`, `95% CI [{r_pc['ci95_low']:.4f}, {r_pc['ci95_high']:.4f}]`, `p = {_pfmt(r_pc['p_value'], r_pc.get('stars'))}`). (2) **H2 (Seasonal Grid Crowding-Out) — {r_sc2.get('verdict', 'Not Significant (Directional)')}:** Every block exhibits lower Jun–Jul than Feb–Mar VIIRS radiance (paired diff `= {r_vp['mean_diff']:.4f}`, `95% CI [{r_vp['ci95_low']:.4f}, {r_vp['ci95_high']:.4f}]`, `p = {_pfmt(r_vp['t_p'], '***')}`), and dry monsoon shocks compress Jun–Jul radiance in Two-Way Panel FE (`beta = {r_dry['beta']:.4f}`, `SE = {r_dry['std_err']:.4f}`, `p = {_pfmt(r_dry['p_value'], r_dry.get('stars'))}`), yet the `Dry × AP Load` interaction is null (`beta = {r_dxap['beta']:.4f}`, `p = {_pfmt(r_dxap['p_value'], r_dxap.get('stars'))}`) and cross-sectional SEM absorbs AP subsidy effects (`beta = {y2_full_sem['beta']:.4f}`, `p = {_pfmt(y2_full_sem['p_value'], y2_full_sem.get('stars'))}`). (3) **H3 (Structural De-industrialization) — {r_sc3.get('verdict', 'Not Supported')}:** Full specifications suffer severe collinearity (`Max VIF = {y1_ols_s['max_vif']:.2f}`) because AP disaggregation incorporates depth and tubewell share; under Anselin `RLM-Lag`-preferred Low-VIF SLM (`Max VIF = {y1_low_ols['max_vif']:.2f}`, `RLM-Lag p = {_pfmt(y1_low_ols['rlm_lag_p'])}`), AP subsidy intensity associates positively with NTL growth (`beta = +{y1_low_slm['beta']:.4f}`, `SE = {y1_low_slm['std_err']:.4f}`, `p = {_pfmt(y1_low_slm['p_value'], y1_low_slm.get('stars'))}`), reflecting spatial co-location of wealthy agrarian and industrial corridors (`Bivariate Moran I = {m_pair_a['moran_I']:.4f}`, `p = {_pfmt(m_pair_a['p_sim'], m_pair_a.get('stars'))}`, `{int(m_pair_a['n_sig_fdr05'])}` FDR-significant blocks). (4) **H4 (Fiscal Repurposing Viability) — Supported:** Diverting `30%` of paddy across the `{int(base_pol['priority_blocks_n'])}` highest-subsidy blocks (`{base_pol['diverted_paddy_ha']:,.0f} ha`) at `₹35,000/ha` (50:50 Centre-State split = `₹{base_pol['state_share_cost_cr']:,.2f} Cr` state outlay) saves **`{base_pol['gw_saved_mcm']:,.1f} MCM`** of groundwater and **`{base_pol['power_saved_mu']:,.1f} MU`** (`₹{base_pol['state_power_subsidy_saved_cr']:,.2f} Cr` avoided power subsidy), delivering a **`+₹{base_pol['net_state_fiscal_impact_cr']:,.2f} Cr`** net state fiscal gain.
 
 **Policy Implications:** Because farm subsidies and industrial clusters co-inhabit Punjab's Central Plains (`₹{r_z_c.get('mean', 0):,.0f}/ha` mean AP subsidy vs. `₹{r_z_sw.get('mean', 0):,.0f}/ha` in the Southwest), geographically targeted 50:50 diversification incentives in top-quartile stressed blocks yield positive net fiscal returns for Punjab without relying on weak cross-sectional de-industrialization claims.
 
@@ -1075,7 +1105,7 @@ Visualized in `output/report/Statistical_Summary_Card.png` and `output/report/su
 ### 3.2 H1: Anthropogenic Groundwater Depletion (`Supported`)
 As shown in `output/maps/map_01_paddy_groundwater_stress.png` and `output/charts/chart_03_rainfall_vs_groundwater_trend.png`, CGWB state-mean depth deepened at a monotonic Sen's slope of **`+{r_cgwb['sens_slope']:.4f} m/yr`** (`tau = {r_cgwb['tau']:.4f}`, `p = {_pfmt(r_cgwb['p_value'], r_cgwb.get('stars'))}`), mirrored by GRACE terrestrial water loss (`{r_gr['sens_slope']:.4f} cm/yr`, `tau = {r_gr['tau']:.4f}`, `p = {_pfmt(r_gr['p_value'], r_gr.get('stars'))}`). CHIRPS monsoon rainfall anomalies show no declining trend (`tau = {r_ch['tau']:.4f}`, `p = {_pfmt(r_ch['p_value'])} ns`). Controlling for CHIRPS rainfall anomaly across all `141` blocks, paddy intensity correlates positively with water-table depth (`r = {r_pc['tau']:.4f}`, `95% CI [{r_pc['ci95_low']:.4f}, {r_pc['ci95_high']:.4f}]`, `p = {_pfmt(r_pc['p_value'], r_pc.get('stars'))}`), while short-window `2021–2026` slope heterogeneity is noisy (`r = {r_ps['tau']:.4f}`, `p = {_pfmt(r_ps['p_value'])} ns`). Central Plains blocks hold significantly deeper water tables (`{r_zg_c.get('mean', 0):.2f} m`) than Southwestern (`{r_zg_sw.get('mean', 0):.2f} m`, `BH-FDR q = {_pfmt(r_zp_sw.get('bh_fdr_q', np.nan), r_zp_sw.get('stars_fdr'))}`).
 
-### 3.3 H2: Seasonal Grid Crowding-Out (`{r_sc2.get('verdict', 'Partially Supported')}`)
+### 3.3 H2: Seasonal Grid Crowding-Out (`{r_sc2.get('verdict', 'Not Significant (Directional)')}`)
 Consistent with peak paddy pumping stress (`output/charts/chart_02_viirs_seasonal_dips.png`), mean industrial VIIRS radiance in Jun–Jul is significantly below Feb–Mar across all `141` blocks (`paired diff = {r_vp['mean_diff']:.4f} nW cm^-2 sr^-1`, `SE = {r_vp['std_err']:.4f}`, `95% CI [{r_vp['ci95_low']:.4f}, {r_vp['ci95_high']:.4f}]`, paired `t = {r_vp['t_stat']:.2f}`, `p = {_pfmt(r_vp['t_p'], '***')}`). In Two-Way Panel FE (`N = {int(r_dxap.get('n_obs', 1833)):,}`), drier monsoon years compress Jun–Jul radiance (`beta = {r_dry['beta']:.4f}`, `SE = {r_dry['std_err']:.4f}`, `std_beta = {r_dry['std_beta']:.3f}`, `p = {_pfmt(r_dry['p_value'], r_dry.get('stars'))}`). However, the `Dry Shock × AP Load` interaction is null (`beta = {r_dxap['beta']:.4f}`, `SE = {r_dxap['std_err']:.4f}`, `p = {_pfmt(r_dxap['p_value'], r_dxap.get('stars'))}`), the FY 2024–25 factory-definition dummy in Entity-FE is `beta = {r_fdef.get('beta', np.nan):.4f}` (`p = {_pfmt(r_fdef.get('p_value', np.nan), r_fdef.get('stars', ''))}`), and under the Anselin-preferred `Y2` SEM (`AIC = {y2_sem_s['aic']:.2f}`), AP subsidy intensity shows `beta = {y2_full_sem['beta']:.4f}` (`SE = {y2_full_sem['std_err']:.4f}`, `p = {_pfmt(y2_full_sem['p_value'], y2_full_sem.get('stars'))}`).
 
 ### 3.4 H3: Structural De-industrialization & Spatial Co-Location (`{r_sc3.get('verdict', 'Not Supported')}`)
@@ -1129,7 +1159,7 @@ Targeting the top-quartile `{int(base_pol['priority_blocks_n'])}` subsidy-intens
 \begin{{document}}
 \maketitle
 \begin{{abstract}}
-\noindent\textbf{{Background:}} Punjab's FY {bm['fiscal_year']} budget earmarks Rs.~{bm['total_power_subsidy_cr']:,.0f} Cr for power subsidies ({bm['total_power_subsidy_pct_revenue_receipts']}\% of revenue receipts), including Rs.~{bm['ap_subsidy_cr']:,.0f} Cr for unmetered agricultural pumping ({bm['unmetered_ap_mu']:,.0f} MU) versus Rs.~{bm['industrial_policy_incentive_cr']:,.0f} Cr in industrial policy incentives ({bm['fiscal_asymmetry_ap_to_industry_ratio']:.2f}$\times$ asymmetry). \textbf{{Methods:}} We fuse 30\,m Sentinel-1/2 paddy classification ({tot_paddy:,.0f}\,ha across 141 blocks; validation $R^2={r_pv0['overall_r2']:.3f}$), CHIRPS rainfall, GRACE water storage ($n={int(r_gr.get('n', 0))}$), 1,687 CGWB stations paired with CGWB 2025 Dynamic GWRA (153 units, {n_rehab} canal-rehab blocks), WorldPop 2020 density, {tot_parcels:,} parcel boundaries, SHRUG v2.2, and OSM industrial/grid corridors in EPSG:32643 using Mann-Kendall trends, BH-FDR tests, bivariate LISA, top-1\% winsorized VIIRS panels, SLM/SEM spatial regressions, Two-Way Panel FE ($N={int(r_dxap.get('n_obs', 1833)):,}$), and an ICRIER 50:50 fiscal simulation. \textbf{{Findings:}} Groundwater fell monotonically (CGWB $\tau={r_cgwb['tau']:.4f}$, $+{r_cgwb['sens_slope']:.4f}$\,m/yr, $p={_ptex(r_cgwb['p_value'])}$; GRACE $\tau={r_gr['tau']:.4f}$, $p={_ptex(r_gr['p_value'])}$) despite stationary CHIRPS rainfall ($p={_ptex(r_ch['p_value'])}$), with paddy share predicting block depth ($r={r_pc['tau']:.4f}$, $p={_ptex(r_pc['p_value'])}$; H1 Supported). Seasonal Jun--Jul industrial VIIRS dips occur across all 141 blocks ($p={_ptex(r_vp['t_p'])}$) and worsen in dry years (Panel FE $\beta={r_dry['beta']:.4f}$, $p={_ptex(r_dry['p_value'])}$), though the Dry$\times$AP interaction is null ($p={_ptex(r_dxap['p_value'])}$; H2 {r_sc2.get('verdict', 'Partially Supported')}). After resolving mechanical collinearity (Max VIF ${y1_ols_s['max_vif']:.2f}\to {y1_low_ols['max_vif']:.2f}$), RLM-Lag-selected Low-VIF SLM finds no negative growth effect ($\beta=+{y1_low_slm['beta']:.4f}$, $p={_ptex(y1_low_slm['p_value'])}$; H3 {r_sc3.get('verdict', 'Not Supported')}), reflecting co-location of wealthy agrarian and industrial corridors (Moran $I={m_pair_a['moran_I']:.4f}$, $p={_ptex(m_pair_a['p_sim'])}$). Targeting 30\% diversion across {int(base_pol['priority_blocks_n'])} top-quartile blocks saves {base_pol['gw_saved_mcm']:,.1f}\,MCM groundwater and yields +Rs.~{base_pol['net_state_fiscal_impact_cr']:,.2f}\,Cr net state surplus (H4 Supported).
+\noindent\textbf{{Background:}} Punjab's FY {bm['fiscal_year']} budget earmarks Rs.~{bm['total_power_subsidy_cr']:,.0f} Cr for power subsidies ({bm['total_power_subsidy_pct_revenue_receipts']}\% of revenue receipts), including Rs.~{bm['ap_subsidy_cr']:,.0f} Cr for unmetered agricultural pumping ({bm['unmetered_ap_mu']:,.0f} MU) versus Rs.~{bm['industrial_policy_incentive_cr']:,.0f} Cr in industrial policy incentives ({bm['fiscal_asymmetry_ap_to_industry_ratio']:.2f}$\times$ asymmetry). \textbf{{Methods:}} We fuse 30\,m Sentinel-1/2 paddy classification ({tot_paddy:,.0f}\,ha across 141 blocks; validation $R^2={r_pv0['overall_r2']:.3f}$), CHIRPS rainfall, GRACE water storage ($n={int(r_gr.get('n', 0))}$), 1,687 CGWB stations paired with CGWB 2025 Dynamic GWRA (153 units, {n_rehab} canal-rehab blocks), WorldPop 2020 density, {tot_parcels:,} parcel boundaries, SHRUG v2.2, and OSM industrial/grid corridors in EPSG:32643 using Mann-Kendall trends, BH-FDR tests, bivariate LISA, top-1\% winsorized VIIRS panels, SLM/SEM spatial regressions, Two-Way Panel FE ($N={int(r_dxap.get('n_obs', 1833)):,}$), and an ICRIER 50:50 fiscal simulation. \textbf{{Findings:}} Groundwater fell monotonically (CGWB $\tau={r_cgwb['tau']:.4f}$, $+{r_cgwb['sens_slope']:.4f}$\,m/yr, $p={_ptex(r_cgwb['p_value'])}$; GRACE $\tau={r_gr['tau']:.4f}$, $p={_ptex(r_gr['p_value'])}$) despite stationary CHIRPS rainfall ($p={_ptex(r_ch['p_value'])}$), with paddy share predicting block depth ($r={r_pc['tau']:.4f}$, $p={_ptex(r_pc['p_value'])}$; H1 Supported). Seasonal Jun--Jul industrial VIIRS dips occur across all 141 blocks ($p={_ptex(r_vp['t_p'])}$) and worsen in dry years (Panel FE $\beta={r_dry['beta']:.4f}$, $p={_ptex(r_dry['p_value'])}$), though the Dry$\times$AP interaction is null ($p={_ptex(r_dxap['p_value'])}$; H2 {r_sc2.get('verdict', 'Not Significant (Directional)')}). After resolving mechanical collinearity (Max VIF ${y1_ols_s['max_vif']:.2f}\to {y1_low_ols['max_vif']:.2f}$), RLM-Lag-selected Low-VIF SLM finds no negative growth effect ($\beta=+{y1_low_slm['beta']:.4f}$, $p={_ptex(y1_low_slm['p_value'])}$; H3 {r_sc3.get('verdict', 'Not Supported')}), reflecting co-location of wealthy agrarian and industrial corridors (Moran $I={m_pair_a['moran_I']:.4f}$, $p={_ptex(m_pair_a['p_sim'])}$). Targeting 30\% diversion across {int(base_pol['priority_blocks_n'])} top-quartile blocks saves {base_pol['gw_saved_mcm']:,.1f}\,MCM groundwater and yields +Rs.~{base_pol['net_state_fiscal_impact_cr']:,.2f}\,Cr net state surplus (H4 Supported).
 \end{{abstract}}
 
 \section{{Introduction and Institutional Context}}
@@ -1159,7 +1189,7 @@ alongside Two-Way Panel Fixed Effects ($N={int(r_dxap.get('n_obs', 1833)):,}$) w
 Hypothesis & Test & $N$ & Estimate & 95\% CI & Exact $p$ & Verdict \\
 \midrule
 H1: Anthropogenic Depletion & Partial Corr (GWL vs Paddy $|$ CHIRPS) & 141 & {r_pc['tau']:.4f} & [{r_pc['ci95_low']:.4f}, {r_pc['ci95_high']:.4f}] & {_ptex(r_pc['p_value'], r_pc.get('stars'))} & Supported \\
-H2: Seasonal Grid Crowding-Out & Two-Way Panel FE (Dry $\times$ AP) & {int(r_dxap.get('n_obs', 1833)):,} & {r_dxap['beta']:.4f} & [{r_dxap['ci95_low']:.4f}, {r_dxap['ci95_high']:.4f}] & {_ptex(r_dxap['p_value'], r_dxap.get('stars'))} & {r_sc2.get('verdict', 'Partially Supported')} \\
+H2: Seasonal Grid Crowding-Out & Two-Way Panel FE (Dry $\times$ AP) & {int(r_dxap.get('n_obs', 1833)):,} & {r_dxap['beta']:.4f} & [{r_dxap['ci95_low']:.4f}, {r_dxap['ci95_high']:.4f}] & {_ptex(r_dxap['p_value'], r_dxap.get('stars'))} & {r_sc2.get('verdict', 'Not Significant (Directional)')} \\
 H3: Structural De-industrialization & SLM Low-VIF Beta (AP $\to$ CAGR) & 141 & +{y1_low_slm['beta']:.4f} & [{y1_low_slm['ci95_low']:.4f}, {y1_low_slm['ci95_high']:.4f}] & {_ptex(y1_low_slm['p_value'], y1_low_slm.get('stars'))} & {r_sc3.get('verdict', 'Not Supported')} \\
 H4: Fiscal Repurposing Viability & ICRIER 50:50 Net State Gain & {int(base_pol['priority_blocks_n'])} & +{base_pol['net_state_fiscal_impact_cr']:.2f} & [{ps['net_state_fiscal_impact_cr'].min():.2f}, {ps['net_state_fiscal_impact_cr'].max():.2f}] & Deterministic & Supported \\
 \bottomrule
@@ -1196,17 +1226,17 @@ def build_report_and_scorecard(logger: logging.Logger) -> None:
             pv = str(r.get("p_formatted", "—"))
             star = "" if pd.isna(r.get("stars")) or str(r.get("stars")) in ("", "ns") else f" {r['stars']}"
             scd_rows.append([str(r["hypothesis"]), str(r["test"]), st, f"{pv}{star}", str(r["verdict"])])
-        t1 = ax1.table(cellText=scd_rows, colLabels=["Hypothesis", "Test", "Statistic", "p-value", "Honest Verdict"], colWidths=[0.21, 0.35, 0.11, 0.13, 0.20], loc="center", cellLoc="left")
+        t1 = ax1.table(cellText=scd_rows, colLabels=["Hypothesis", "Test", "Statistic", "p-value", "Honest Verdict"], colWidths=[0.20, 0.32, 0.10, 0.12, 0.26], loc="center", cellLoc="left")
         t1.auto_set_font_size(False); t1.set_fontsize(8.8); t1.scale(1.0, 1.65)
 
-        ax2 = fig.add_subplot(gs[1]); ax2.axis("off"); ax2.set_title("Top 10 Priority Blocks (MCM Saved / ₹ Cr)", loc="left", fontsize=14, fontweight="bold")
-        t10s = t10[["block_name", "district_name", "paddy_ha", "mean_gwl_m", "ap_subsidy_rs_per_paddy_ha", "gw_saved_mcm", "net_state_fiscal_impact_cr", "gw_saved_mcm_per_cr"]].copy()
+        ax2 = fig.add_subplot(gs[1]); ax2.axis("off"); ax2.set_title("Top 10 Priority Blocks (Dissolved; Ranked by Net State Fiscal Benefit ₹ Cr)", loc="left", fontsize=14, fontweight="bold")
+        t10s = t10[["block_name", "district_name", "paddy_ha", "mean_gwl_m", "ap_subsidy_rs_per_paddy_ha", "gw_saved_mcm", "power_saved_mu", "net_state_fiscal_impact_cr"]].copy()
         t10s["district_name"] = t10s["district_name"].astype(str).str.replace("Sahibzada Ajit Singh Nagar", "SAS Nagar (Mohali)", regex=False)
         for c in ("paddy_ha", "ap_subsidy_rs_per_paddy_ha"):
             t10s[c] = t10s[c].map(lambda v: f"{v:,.0f}")
-        for c in ("mean_gwl_m", "gw_saved_mcm", "net_state_fiscal_impact_cr", "gw_saved_mcm_per_cr"):
+        for c in ("mean_gwl_m", "gw_saved_mcm", "power_saved_mu", "net_state_fiscal_impact_cr"):
             t10s[c] = t10s[c].map(lambda v: f"{v:,.2f}")
-        t2 = ax2.table(cellText=t10s.values, colLabels=["Block", "District", "Paddy ha", "GWL m", "Subsidy ₹/ha", "GW MCM", "Net ₹ Cr", "MCM/Cr"], colWidths=[0.16, 0.18, 0.11, 0.09, 0.12, 0.11, 0.12, 0.11], loc="center", cellLoc="center")
+        t2 = ax2.table(cellText=t10s.values, colLabels=["Block", "District", "Paddy ha", "GWL m", "Subsidy ₹/ha", "GW MCM", "Power Saved (MU)", "Net ₹ Cr"], colWidths=[0.14, 0.18, 0.10, 0.09, 0.12, 0.11, 0.14, 0.12], loc="center", cellLoc="center")
         t2.auto_set_font_size(False); t2.set_fontsize(8.5); t2.scale(1.0, 1.55)
         add_footnote(fig)
         save_png(fig, config.SCORECARD_PNG, logger)
@@ -1350,7 +1380,7 @@ def build_docs_dashboard(logger: logging.Logger) -> None:
         </div>
         <div class="card">
           <h2>5. ICRIER 50:50 Policy Repurposing Priority Blocks</h2>
-          <p>Top 25% stressed blocks ranked by MCM groundwater saved per ₹1 Cr state fiscal outlay (30% shift @ ₹35k/ha).</p>
+          <p>Dissolved top-quartile blocks ranked by Net State Fiscal Benefit (₹ Cr, 30% shift @ ₹35k/ha).</p>
           <iframe src="maps/html/map_05_policy_repurposing_priority.html" loading="lazy"></iframe>
           <a class="dl-btn" href="maps/png/map_05_policy_repurposing_priority.png" download>Download 300 DPI PNG</a>
         </div>

@@ -4,7 +4,7 @@
 | hypothesis | test | n_obs | df | statistic | std_err | ci95_low | ci95_high | p_value | p_formatted | stars | verdict |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | H1: Anthropogenic Depletion | Partial Corr (GWL vs Paddy | CHIRPS) | 141 | 138 | 0.1799 | — | 0.01439 | 0.3358 | 0.03282 | 0.0328 | ** | Supported |
-| H2: Seasonal Grid Crowding-Out | Two-Way Panel FE (Dry x AP Load) | 1833 | 1,677 | -0.01932 | 0.02259 | -0.06359 | 0.02495 | 0.3925 | 0.3925 | ns | Partially Supported |
+| H2: Seasonal Grid Crowding-Out | Two-Way Panel FE (Dry x AP Load) | 1833 | 1,677 | -0.01932 | 0.02259 | -0.06359 | 0.02495 | 0.3925 | 0.3925 | ns | Not Significant (Directional) |
 | H3: Structural De-industrialization | SLM Low-VIF Beta (AP Subsidy -> NTL CAGR) | 141 | 131 | 0.02933 | 0.006244 | 0.01709 | 0.04157 | 2.632e-06 | <0.0001 | *** | Not Supported |
 | H4: Fiscal Repurposing Viability | ICRIER 50:50 Net State Gain (Rs Cr @ 30%/35k) | 36 | — | 496.8 | — | 290.3 | 825.8 | — | Deterministic | nan | Supported |
 
@@ -44,12 +44,12 @@
 ## 4. Spatial Autocorrelation & Econometric Models
 | pair | x_var | y_var | weights | n_obs | moran_I | p_sim | stars | n_HH | n_HL | n_LH | n_LL | n_sig_raw05 | n_sig_fdr05 | n_HH_fdr05 | n_LL_fdr05 | bh_fdr_q_global |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | ap_subsidy_rs_per_paddy_ha | viirs_ntl_cagr_pct | Queen | 141 | 0.4314 | 0.001 | *** | 21 | 0 | 4 | 22 | 47 | 18 | 7 | 10 | 0.003 |
-| a | ap_subsidy_rs_per_paddy_ha | viirs_ntl_cagr_pct | KNN6 | 141 | 0.4277 | 0.001 | *** | 25 | 1 | 3 | 31 | 60 | 39 | 14 | 22 | 0.003 |
-| b | ap_power_mu | viirs_junjul_anom | Queen | 141 | -0.01453 | 0.44 | ns | 1 | 4 | 5 | 10 | 20 | 0 | 0 | 0 | 0.44 |
-| b | ap_power_mu | viirs_junjul_anom | KNN6 | 141 | -0.05774 | 0.197 | ns | 2 | 3 | 7 | 8 | 20 | 0 | 0 | 0 | 0.33 |
-| c | mean_gwl_m | mfg_emp_chg_05_13 | Queen | 141 | 0.05719 | 0.221 | ns | 7 | 9 | 7 | 10 | 33 | 12 | 4 | 2 | 0.33 |
-| c | mean_gwl_m | mfg_emp_chg_05_13 | KNN6 | 141 | 0.04598 | 0.275 | ns | 8 | 12 | 9 | 16 | 45 | 24 | 3 | 8 | 0.33 |
+| a | ap_subsidy_rs_per_paddy_ha | viirs_ntl_cagr_pct | Queen | 141 | 0.4314 | 0.001 | *** | 21 | 0 | 5 | 26 | 52 | 23 | 10 | 11 | 0.003 |
+| a | ap_subsidy_rs_per_paddy_ha | viirs_ntl_cagr_pct | KNN6 | 141 | 0.4277 | 0.001 | *** | 28 | 1 | 4 | 29 | 62 | 39 | 14 | 22 | 0.003 |
+| b | ap_power_mu | viirs_junjul_anom | Queen | 141 | -0.01453 | 0.428 | ns | 1 | 3 | 5 | 9 | 18 | 0 | 0 | 0 | 0.428 |
+| b | ap_power_mu | viirs_junjul_anom | KNN6 | 141 | -0.05774 | 0.195 | ns | 1 | 3 | 6 | 8 | 18 | 0 | 0 | 0 | 0.33 |
+| c | mean_gwl_m | mfg_emp_chg_05_13 | Queen | 141 | 0.05719 | 0.22 | ns | 7 | 10 | 7 | 11 | 35 | 15 | 4 | 3 | 0.33 |
+| c | mean_gwl_m | mfg_emp_chg_05_13 | KNN6 | 141 | 0.04598 | 0.281 | ns | 8 | 12 | 9 | 14 | 43 | 17 | 2 | 5 | 0.3372 |
 
 | spec | outcome | model | n_obs | df_resid | r2_or_pr2 | adj_r2 | aic | log_lik | max_vif | bp_stat | bp_p | jb_stat | jb_p | moran_res_I | moran_res_p | lm_lag_p | lm_error_p | rlm_lag_stat | rlm_lag_p | rlm_error_stat | rlm_error_p | preferred_spec |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -67,18 +67,18 @@
 | LowVIF | Y2_JunJul_Radiance_Dip | SEM | 141 | 128 | 0.9084 | — | -248.2 | 136.1 | 3.007 | — | — | — | — | — | — | — | — | — | — | — | — | SEM |
 
 ## 5. Top 10 Policy Repurposing Blocks & 3x3 Sensitivity
-| block_uid | block_name | district_name | paddy_ha | mean_gwl_m | ap_subsidy_crore | ap_subsidy_rs_per_paddy_ha | gw_saved_mcm | state_share_cost_cr | net_state_fiscal_impact_cr | gw_saved_mcm_per_cr |
+| block_uid | block_name | district_name | paddy_ha | mean_gwl_m | ap_subsidy_crore | ap_subsidy_rs_per_paddy_ha | gw_saved_mcm | power_saved_mu | state_share_cost_cr | net_state_fiscal_impact_cr |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 3532 | Garhshankar (2) | Hoshiarpur | 1.996e+04 | 21.06 | 78.27 | 3.922e+04 | 71.85 | 10.48 | 9.724 | 6.857 |
-| 6953 | Kharar | Sahibzada Ajit Singh Nagar | 1.323e+04 | 32.07 | 81.69 | 6.176e+04 | 47.62 | 6.944 | 14.14 | 6.857 |
-| 3589 | Malerkotla (2) | Sangrur | 2.819e+04 | 33.74 | 166.1 | 5.892e+04 | 101.5 | 14.8 | 28.07 | 6.857 |
-| 2388 | Jalandhar - I (1) | Jalandhar | 1.557e+04 | 26.53 | 78.07 | 5.014e+04 | 56.05 | 8.174 | 11.98 | 6.857 |
-| 891 | Patiala (1) | Patiala | 2.916e+04 | 27.29 | 140.8 | 4.829e+04 | 105 | 15.31 | 21.04 | 6.857 |
-| 5315 | Samana | Patiala | 3.175e+04 | 30.3 | 151.5 | 4.773e+04 | 114.3 | 16.67 | 22.45 | 6.857 |
-| 5512 | Shahkot (2) | Jalandhar | 1.82e+04 | 23.8 | 84.91 | 4.666e+04 | 65.51 | 9.553 | 12.36 | 6.857 |
-| 152 | Amloh | Fatehgarh Sahib | 2.06e+04 | 22.43 | 90.09 | 4.372e+04 | 74.17 | 10.82 | 12.44 | 6.857 |
-| 2996 | Fatehgarh Sahib (2) | Fatehgarh Sahib | 1.739e+04 | 21.42 | 70.45 | 4.05e+04 | 62.62 | 9.132 | 9.052 | 6.857 |
-| 1876 | Garhshankar (1) | Hoshiarpur | 2.036e+04 | 21.19 | 80.36 | 3.947e+04 | 73.3 | 10.69 | 10.05 | 6.857 |
+| 891 | Patiala | Patiala | 8.8e+04 | 26.63 | 414.8 | 4.713e+04 | 316.8 | 174.1 | 46.2 | 60.86 |
+| 3588 | Malerkotla | Sangrur | 6.456e+04 | 32.15 | 362.5 | 5.614e+04 | 232.4 | 152.1 | 33.9 | 59.66 |
+| 1622 | Dhuri | Sangrur | 4.562e+04 | 31.94 | 238.1 | 5.219e+04 | 164.2 | 99.91 | 23.95 | 37.49 |
+| 4042 | Nabha | Patiala | 4.97e+04 | 27.14 | 230 | 4.628e+04 | 178.9 | 96.55 | 26.1 | 33.28 |
+| 4628 | Patran | Patiala | 3.636e+04 | 28.55 | 195.3 | 5.372e+04 | 130.9 | 81.96 | 19.09 | 31.32 |
+| 5315 | Samana | Patiala | 3.175e+04 | 30.3 | 151.5 | 4.773e+04 | 114.3 | 63.6 | 16.67 | 22.45 |
+| 5363 | Sangrur | Sangrur | 3.999e+04 | 27.54 | 166.7 | 4.17e+04 | 143.9 | 69.98 | 20.99 | 22.05 |
+| 4102 | Nakodar | Jalandhar | 3.484e+04 | 23 | 151.6 | 4.353e+04 | 125.4 | 63.64 | 18.29 | 20.85 |
+| 1876 | Garhshankar | Hoshiarpur | 4.032e+04 | 21.13 | 158.6 | 3.934e+04 | 145.2 | 66.57 | 21.17 | 19.78 |
+| 3432 | Shahkot | Jalandhar | 3.391e+04 | 21.71 | 144.3 | 4.257e+04 | 122.1 | 60.58 | 17.8 | 19.46 |
 
 | diversion_rate | incentive_rs_per_ha | priority_blocks_n | diverted_paddy_ha | gw_saved_mcm | power_saved_mu | state_power_subsidy_saved_cr | state_share_cost_cr | net_state_fiscal_impact_cr | gw_saved_mcm_per_cr |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |

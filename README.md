@@ -24,7 +24,7 @@ An open-source GIS, Earth Observation, and spatial econometrics pipeline examini
 | Hypothesis | Test | N | Statistic | 95% CI / Range | Exact p-value | Honest Verdict |
 | :--- | :--- | ---: | ---: | :--- | ---: | :--- |
 | H1: Anthropogenic Depletion | Partial Corr (GWL vs Paddy \| CHIRPS) | 141 | 0.1799 | [0.014, 0.336] | 0.0328 ** | Supported |
-| H2: Seasonal Grid Crowding-Out | Two-Way Panel FE (Dry x AP Load) | 1833 | -0.0193 | [-0.064, 0.025] | 0.3925 | Partially Supported |
+| H2: Seasonal Grid Crowding-Out | Two-Way Panel FE (Dry x AP Load) | 1833 | -0.0193 | [-0.064, 0.025] | 0.3925 | Not Significant (Directional) |
 | H3: Structural De-industrialization | SLM Low-VIF Beta (AP Subsidy -> NTL CAGR) | 141 | 0.0293 | [0.017, 0.042] | <0.0001 *** | Not Supported |
 | H4: Fiscal Repurposing Viability | ICRIER 50:50 Net State Gain (Rs Cr @ 30%/35k) | 36 | 496.7602 | [290.321, 825.755] | Deterministic | Supported |
 

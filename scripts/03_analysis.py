@@ -894,8 +894,36 @@ def main() -> int:
     sens_df = pd.DataFrame(sens_rows)
     sens_df.to_csv(config.OUTPUT_TABLES / "policy_sensitivity_matrix.csv", index=False)
 
-    top10 = blocks[blocks["is_priority_block"] == 1].sort_values(["gw_saved_mcm_per_cr", "ap_subsidy_rs_per_paddy_ha"], ascending=False).head(10)[
-        ["block_uid", "block_name", "district_name", "paddy_ha", "mean_gwl_m", "ap_subsidy_crore", "ap_subsidy_rs_per_paddy_ha", "gw_saved_mcm", "state_share_cost_cr", "net_state_fiscal_impact_cr", "gw_saved_mcm_per_cr"]
+    pri_src = blocks[blocks["is_priority_block"] == 1].copy()
+    pri_src["block_name_canon"] = (
+        pri_src["block_name"].astype(str).str.replace(r"\s*\(\d+\)\s*$", "", regex=True).str.strip()
+    )
+    pri_src["_gwl_w"] = pri_src["mean_gwl_m"].fillna(0.0) * pri_src["paddy_ha"].fillna(0.0).clip(lower=1.0)
+    pri_src["_w_denom"] = pri_src["paddy_ha"].fillna(0.0).clip(lower=1.0)
+    top_diss = pri_src.groupby(["district_name", "block_name_canon"], as_index=False).agg(
+        block_uid=("block_uid", "first"),
+        paddy_ha=("paddy_ha", "sum"),
+        _gwl_w=("_gwl_w", "sum"),
+        _w_denom=("_w_denom", "sum"),
+        ap_subsidy_crore=("ap_subsidy_crore", "sum"),
+        gw_saved_mcm=("gw_saved_mcm", "sum"),
+        power_saved_mu=("power_saved_mu", "sum"),
+        state_share_cost_cr=("state_share_cost_cr", "sum"),
+        net_state_fiscal_impact_cr=("net_state_fiscal_impact_cr", "sum"),
+    )
+    top_diss["block_name"] = top_diss["block_name_canon"]
+    top_diss["mean_gwl_m"] = np.where(top_diss["_w_denom"] > 0, top_diss["_gwl_w"] / top_diss["_w_denom"], 0.0)
+    top_diss["ap_subsidy_rs_per_paddy_ha"] = np.where(
+        top_diss["paddy_ha"] > 0, (top_diss["ap_subsidy_crore"] * 1e7) / top_diss["paddy_ha"], 0.0
+    )
+    top10 = top_diss.sort_values(
+        ["net_state_fiscal_impact_cr", "ap_subsidy_rs_per_paddy_ha"], ascending=[False, False]
+    ).head(10)[
+        [
+            "block_uid", "block_name", "district_name", "paddy_ha", "mean_gwl_m",
+            "ap_subsidy_crore", "ap_subsidy_rs_per_paddy_ha", "gw_saved_mcm",
+            "power_saved_mu", "state_share_cost_cr", "net_state_fiscal_impact_cr",
+        ]
     ]
     top10.to_csv(config.OUTPUT_TABLES / "block_repurposing_top10.csv", index=False)
 
@@ -925,7 +953,7 @@ def main() -> int:
     h2_se = float(pf_r["std_err"].iloc[0]) if not pf_r.empty else np.nan
     h2_p = float(pf_r["p_value"].iloc[0]) if not pf_r.empty else np.nan
     h2_dry_p = float(pf_dry["p_value"].iloc[0]) if not pf_dry.empty else np.nan
-    h2_v = "Supported" if (pd.notna(h2_p) and h2_stat < 0 and h2_p < 0.05) else ("Partially Supported" if (pd.notna(h2_dry_p) and h2_dry_p < 0.05) else "Not Supported")
+    h2_v = "Supported" if (pd.notna(h2_p) and h2_stat < 0 and h2_p < 0.05) else ("Not Significant (Directional)" if (pd.notna(h2_dry_p) and h2_dry_p < 0.05) else "Not Supported")
     sc.append({
         "hypothesis": "H2: Seasonal Grid Crowding-Out", "test": "Two-Way Panel FE (Dry x AP Load)",
         "n_obs": int(pf_r["n_obs"].iloc[0]) if not pf_r.empty else 0, "df": int(pf_r["df_resid"].iloc[0]) if ("df_resid" in pf_r.columns and not pf_r.empty) else 0,
