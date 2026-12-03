@@ -5,42 +5,57 @@
 ![GeoPandas](https://img.shields.io/badge/GeoPandas-EPSG%3A32643-139C8A)
 ![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)
 
-A reproducible, open-source GIS, Earth Observation, and spatial econometrics pipeline analyzing how Punjab's unmetered agricultural power (AP) subsidy regime (**₹7,715 Cr** vs. **₹500 Cr** industrial incentives in FY 2026–27) drives aquifer depletion, peak summer grid crowding-out, and industrial stagnation across Community Development Blocks (2014–2026).
+**Live Interactive Dashboard (GitHub Pages):** **[https://akshit-rgb.github.io/Punjab-s-Agriculture/](https://akshit-rgb.github.io/Punjab-s-Agriculture/)**
+
+An open-source GIS, Earth Observation, and spatial econometrics pipeline examining how Punjab's unmetered agricultural power (AP) subsidy regime (**₹7,715 Cr** vs. **₹500 Cr** industrial policy incentives in FY 2026–27; **15.43× fiscal asymmetry**) shapes groundwater depletion, peak summer grid crowding-out, and industrial stagnation across Community Development Blocks (2014–2026).
 
 ---
 
-## Pipeline Structure
+## Verified FY 2026–27 Fiscal & Policy Benchmarks
 
-```text
-punjab_project/
-├── config.py
-├── requirements.txt
-├── run_all.py
-├── data/
-│   ├── raw/
-│   └── processed/
-├── scripts/
-│   ├── 01_download_all.py
-│   ├── 02_gee_extract.py
-│   ├── 03_analysis.py
-│   └── 04_maps_and_charts.py
-└── output/
-    ├── maps/
-    ├── charts/
-    ├── tables/
-    └── report/
-```
+- **Total Power Subsidy:** ₹15,550 Cr (`12.3%` of revenue receipts) | **AP Power Subsidy:** ₹7,715 Cr | **Industrial Policy Incentives:** ₹500 Cr
+- **Unmetered AP Load & Cost:** `16,353 MU` (`66%` Jun–Sep paddy share per ICRIER PB-21) | ACOS = `₹6.15/kWh`
+- **ICRIER 50:50 Diversification Benchmark:** `₹35,000/ha` crop-neutral incentive (`12,000 m³/ha` groundwater saved)
+
+<!-- AUTO-SUMMARY-START -->
+
+### Computed Analytical Findings
+
+_Run `python run_all.py` locally (after `earthengine authenticate`) to populate `output/tables/`, `output/report/Punjab_Findings_Report.md`, and this computed summary block automatically from real satellite & CGWB data._
+
+<!-- AUTO-SUMMARY-END -->
+
+---
+
+## Maps & Charts Previews (300 DPI PNGs)
+
+- Full Findings Report: [output/report/Punjab_Findings_Report.md](output/report/Punjab_Findings_Report.md)
+
+### Maps (`output/maps/`)
+![Paddy vs Groundwater Stress](output/maps/map_01_paddy_groundwater_stress.png)
+![Industrial Corridors and Proximity](output/maps/map_02_proximity_industrial_corridors.png)
+![Bivariate Subsidy vs Growth](output/maps/map_03_bivariate_subsidy_vs_growth.png)
+![Bivariate LISA Clusters](output/maps/map_04_bivariate_lisa_clusters.png)
+![Policy Repurposing Priority](output/maps/map_05_policy_repurposing_priority.png)
+
+### Analytical Charts & Scorecard (`output/charts/` & `output/report/`)
+![Growth vs Proximity](output/charts/chart_01_growth_vs_proximity.png)
+![VIIRS Seasonal Dips](output/charts/chart_02_viirs_seasonal_dips.png)
+![Rainfall vs Groundwater Trend](output/charts/chart_03_rainfall_vs_groundwater_trend.png)
+![Moran Scatter and Regression Forest](output/charts/chart_04_moran_and_regression_forest.png)
+![Subsidy Asymmetry and Sensitivity](output/charts/chart_05_subsidy_asymmetry_and_sensitivity.png)
+![Summary Scorecard](output/report/summary_scorecard.png)
+
+---
+
+## Pipeline Architecture & Reproducibility
 
 | Stage | Script | Core Function |
 | :---: | :--- | :--- |
 | **1** | `scripts/01_download_all.py` | Downloads Punjab block boundaries (`EPSG:32643` + `_4326.shp`), CGWB 6-hourly/quarterly groundwater CSVs, OSM industrial/power/NH-44/rail layers, PSPCL works/outages, SHRUG v2.2 (`pc11_state_id == "03"`), and FY 2026–27 fiscal PDFs/JSON. |
 | **2** | `scripts/02_gee_extract.py` | Extracts Sentinel-1 SAR + Sentinel-2 (Cloud Score+) + ESA WorldCover paddy/cropping metrics, CHIRPS monsoon anomalies, GRACE mascons, and masked industrial VIIRS NTL (Feb–Mar baseline vs. Jun–Jul peak). |
 | **3** | `scripts/03_analysis.py` | Runs CGWB Kriging/IDW, `EPSG:32643` proximity to substations/NH-44/hubs + 2/5/10 km rings, Mann-Kendall decoupling, physics-weighted AP subsidy disaggregation, ICRIER 50:50 3×3 sensitivity, Bivariate LISA, `spreg` OLS/SLM/SEM, and `linearmodels` Panel FE. |
-| **4** | `scripts/04_maps_and_charts.py` | Exports 5 maps (300 DPI `.png` + `<5 MB` `.html`), 5 charts (300 DPI `.png` + Plotly CDN `.html`), `output/report/summary_scorecard.png`, and `output/report/Punjab_Findings_Report.md`. |
-
----
-
-## Reproducibility
+| **4** | `scripts/04_maps_and_charts.py` | Exports 5 maps & 5 charts (300 DPI `.png` + `<5 MB` `.html`) to `output/` and `docs/`, generates `docs/index.html`, `output/report/summary_scorecard.png`, `output/report/Punjab_Findings_Report.md`, and updates this README. |
 
 ```powershell
 cd C:\Users\gkd\Downloads\punjab_project

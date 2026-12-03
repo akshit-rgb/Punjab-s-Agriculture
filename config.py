@@ -47,6 +47,12 @@ OUTPUT_CHARTS: Path = OUTPUT_DIR / "charts"
 OUTPUT_TABLES: Path = OUTPUT_DIR / "tables"
 OUTPUT_REPORT: Path = OUTPUT_DIR / "report"
 
+DOCS_DIR: Path = BASE_DIR / "docs"
+DOCS_NOJEKYLL: Path = DOCS_DIR / ".nojekyll"
+DOCS_INDEX_HTML: Path = DOCS_DIR / "index.html"
+DOCS_MAPS: Path = DOCS_DIR / "maps"
+DOCS_CHARTS: Path = DOCS_DIR / "charts"
+
 ALL_PROJECT_DIRS: List[Path] = [
     BASE_DIR,
     *RAW_SUBDIRS.values(),
@@ -56,6 +62,8 @@ ALL_PROJECT_DIRS: List[Path] = [
     OUTPUT_CHARTS,
     OUTPUT_TABLES,
     OUTPUT_REPORT,
+    DOCS_MAPS,
+    DOCS_CHARTS,
 ]
 
 CANONICAL_SCRIPTS: Tuple[str, ...] = (
@@ -230,15 +238,15 @@ FISCAL_BENCHMARKS_2026_27: Dict[str, Any] = {
 # ---------------------------------------------------------------------------
 def cleanup_legacy_artifacts(clean_data: bool = False) -> None:
     """
-    Remove any old/stray draft folders & scripts (e.g., docs/, outputs/,
-    old numbered scripts) while preserving GitHub files (.gitignore, README.md, LICENSE).
+    Remove stray legacy folders/scripts (e.g., outputs/, old draft scripts)
+    while preserving GitHub files (.gitignore, README.md, LICENSE) and docs/.
     """
     if not BASE_DIR.exists():
         return
 
-    for legacy_dir in (BASE_DIR / "docs", BASE_DIR / "outputs"):
-        if legacy_dir.exists():
-            shutil.rmtree(legacy_dir, ignore_errors=False)
+    legacy_outputs = BASE_DIR / "outputs"
+    if legacy_outputs.exists():
+        shutil.rmtree(legacy_outputs, ignore_errors=False)
 
     if SCRIPTS_DIR.exists():
         allowed = set(CANONICAL_SCRIPTS)
@@ -249,7 +257,7 @@ def cleanup_legacy_artifacts(clean_data: bool = False) -> None:
                 item.unlink()
 
     if clean_data:
-        for target in (DATA_DIR, OUTPUT_DIR):
+        for target in (DATA_DIR, OUTPUT_DIR, DOCS_MAPS, DOCS_CHARTS):
             if target.exists():
                 shutil.rmtree(target, ignore_errors=False)
 
@@ -258,6 +266,7 @@ def ensure_directories() -> None:
     """Create the canonical project directory tree."""
     for directory in ALL_PROJECT_DIRS:
         directory.mkdir(parents=True, exist_ok=True)
+    DOCS_NOJEKYLL.touch(exist_ok=True)
 
 
 def setup_logging(stage_name: str) -> logging.Logger:

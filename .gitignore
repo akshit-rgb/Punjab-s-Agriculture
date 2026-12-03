@@ -1,4 +1,4 @@
-# Raw & Heavy Geospatial Files (reproduced via scripts/01_download_all.py)
+# Ignore heavy raw & intermediate binary geospatial files
 data/raw/
 data/processed/*.gpkg
 data/processed/*.shp
@@ -8,19 +8,34 @@ data/processed/*.prj
 data/processed/*.cpg
 data/processed/*.sbn
 data/processed/*.sbx
-data/processed/*.part
-
-# Keep lightweight verified benchmark JSON tracked
-!data/processed/punjab_fiscal_benchmarks_2026_27.json
+data/processed/*.tif
+*.zip
+*.part
+*.tmp
+outputs/logs/
+output/logs/
 
 # Python / Virtual Environments / OS Metadata
 __pycache__/
 *.py[cod]
+*$py.class
 .venv/
 venv/
 .env
-*.part
-*.tmp
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Explicitly track all final deliverables and source code
+!output/
+!output/**
+!docs/
+!docs/**
+!scripts/
+!scripts/**
+!config.py
+!requirements.txt
+!run_all.py
+!README.md
+!LICENSE
+!data/processed/punjab_fiscal_benchmarks_2026_27.json

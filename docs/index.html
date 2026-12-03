@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Punjab Paddy-Subsidy, Groundwater &amp; Industrial Stagnation (2014–2026)</title>
+  <style>
+    :root { --bg:#f8fafc; --card:#ffffff; --ink:#0f172a; --muted:#475569; --accent:#0369a1; --border:#e2e8f0; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--ink); line-height:1.55; }
+    header { background:#0f172a; color:#f8fafc; padding:1.75rem 2rem; }
+    header h1 { margin:0 0 0.35rem 0; font-size:1.5rem; }
+    header p { margin:0; color:#cbd5e1; font-size:0.93rem; }
+    nav { display:flex; gap:0.5rem; padding:0.85rem 2rem; background:#ffffff; border-bottom:1px solid var(--border); flex-wrap:wrap; }
+    .tab-btn { padding:0.5rem 1rem; border:1px solid var(--border); background:#f1f5f9; border-radius:6px; cursor:pointer; font-weight:600; color:var(--ink); }
+    .tab-btn.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+    main { max-width:1320px; margin:1.5rem auto; padding:0 1.25rem; }
+    .section { display:none; }
+    .section.active { display:block; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(560px, 1fr)); gap:1.25rem; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:1rem; box-shadow:0 1px 3px rgba(15,23,42,0.06); }
+    .card h2 { margin:0 0 0.35rem 0; font-size:1.08rem; }
+    .card p { margin:0 0 0.75rem 0; font-size:0.88rem; color:var(--muted); }
+    iframe { width:100%; height:480px; border:1px solid var(--border); border-radius:6px; background:#fff; }
+    .dl-btn { display:inline-block; margin-top:0.65rem; padding:0.4rem 0.85rem; background:#0f172a; color:#fff; text-decoration:none; border-radius:5px; font-size:0.82rem; font-weight:600; }
+    .dl-btn:hover { background:var(--accent); }
+    img.preview { width:100%; border:1px solid var(--border); border-radius:6px; }
+    @media (max-width:640px) { .grid { grid-template-columns:1fr; } iframe { height:380px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Punjab Paddy-Subsidy Footprint, Groundwater Depletion &amp; Industrial Stagnation (2014–2026)</h1>
+    <p>Open-Source GIS &amp; Spatial Econometrics Pipeline (EPSG:32643 | GEE: ee-akshitvaishnavonline | CGWB, OSM, SHRUG v2.2, PSERC/PRS FY 2026–27)</p>
+  </header>
+  <nav>
+    <button class="tab-btn active" onclick="showTab('maps', this)">Interactive Maps (5)</button>
+    <button class="tab-btn" onclick="showTab('charts', this)">Analytical Charts (5)</button>
+    <button class="tab-btn" onclick="showTab('scorecard', this)">Hypotheses Scorecard</button>
+  </nav>
+  <main>
+    <section id="maps" class="section active">
+      <div class="grid">
+        <div class="card">
+          <h2>1. Paddy Monoculture &amp; Groundwater Stress</h2>
+          <p>SAR + Optical paddy cropland share paired with kriged/IDW CGWB groundwater depth (m bgl) and GWSI.</p>
+          <iframe src="maps/map_01_paddy_groundwater_stress.html" loading="lazy"></iframe>
+          <a class="dl-btn" href="maps/map_01_paddy_groundwater_stress.png" download>Download 300 DPI PNG</a>
+        </div>
+        <div class="card">
+          <h2>2. Industrial Corridors, Substations &amp; Proximity</h2>
+          <p>2/5/10 km rings around 6 hubs, OSM substations, NH-44/rail corridors, and block distance gradient.</p>
+          <iframe src="maps/map_02_proximity_industrial_corridors.html" loading="lazy"></iframe>
+          <a class="dl-btn" href="maps/map_02_proximity_industrial_corridors.png" download>Download 300 DPI PNG</a>
+        </div>
+        <div class="card">
+          <h2>3. AP Power Subsidy Intensity vs. Industrial NTL Growth</h2>
+          <p>3x3 bivariate choropleth of AP subsidy (₹/paddy ha) against 2014–2026 masked industrial VIIRS CAGR.</p>
+          <iframe src="maps/map_03_bivariate_subsidy_vs_growth.html" loading="lazy"></iframe>
+          <a class="dl-btn" href="maps/map_03_bivariate_subsidy_vs_growth.png" download>Download 300 DPI PNG</a>
+        </div>
+        <div class="card">
+          <h2>4. Bivariate LISA Spatial Clusters (p &lt; 0.05)</h2>
+          <p>Queen contiguity local Moran clusters isolating High-Low and High-High subsidy-industry regimes.</p>
+          <iframe src="maps/map_04_bivariate_lisa_clusters.html" loading="lazy"></iframe>
+          <a class="dl-btn" href="maps/map_04_bivariate_lisa_clusters.png" download>Download 300 DPI PNG</a>
+        </div>
+        <div class="card">
+          <h2>5. ICRIER 50:50 Policy Repurposing Priority Blocks</h2>
+          <p>Top 25% stressed blocks ranked by MCM groundwater saved per ₹1 Cr state fiscal outlay (30% shift @ ₹35k/ha).</p>
+          <iframe src="maps/map_05_policy_repurposing_priority.html" loading="lazy"></iframe>
+          <a class="dl-btn" href="maps/map_05_policy_repurposing_priority.png" download>Download 300 DPI PNG</a>
+        </div>
+      </div>
+    </section>
+    <section id="charts" class="section">
+      <div class="grid">
+        <div class="card">
+          <h2>1. Industrial Growth vs. Hub Proximity</h2>
+          <p>VIIRS NTL CAGR (2014–2026) and SHRUG manufacturing employment change across distance bands.</p>
+          <iframe src="charts/chart_01_growth_vs_proximity.html" loading="lazy"></iframe>
+          <a class="dl-btn" href="charts/chart_01_growth_vs_proximity.png" download>Download 300 DPI PNG</a>
+        </div>
+        <div class="card">
+          <h2>2. VIIRS Industrial Radiance: Feb–Mar vs. Jun–Jul</h2>
+          <p>Seasonal power-curtailment proxy contrasting clean Feb–Mar baselines with peak paddy Jun–Jul.</p>
+          <iframe src="charts/chart_02_viirs_seasonal_dips.html" loading="lazy"></iframe>
+          <a class="dl-btn" href="charts/chart_02_viirs_seasonal_dips.png" download>Download 300 DPI PNG</a>
+        </div>
+        <div class="card">
+          <h2>3. CHIRPS Monsoon Anomaly vs. Groundwater Trend</h2>
+          <p>Rainfall-aquifer decoupling trajectory testing anthropogenic tubewell depletion.</p>
+          <iframe src="charts/chart_03_rainfall_vs_groundwater_trend.html" loading="lazy"></iframe>
+          <a class="dl-btn" href="charts/chart_03_rainfall_vs_groundwater_trend.png" download>Download 300 DPI PNG</a>
+        </div>
+        <div class="card">
+          <h2>4. Bivariate Moran &amp; Spatial Regression Forest Plot</h2>
+          <p>OLS, Spatial Lag (SLM), and Spatial Error (SEM) coefficient estimates with 95% confidence intervals.</p>
+          <iframe src="charts/chart_04_moran_and_regression_forest.html" loading="lazy"></iframe>
+          <a class="dl-btn" href="charts/chart_04_moran_and_regression_forest.png" download>Download 300 DPI PNG</a>
+        </div>
+        <div class="card">
+          <h2>5. Fiscal Asymmetry &amp; 3x3 Policy Sensitivity</h2>
+          <p>₹7,715 Cr AP subsidy vs. ₹500 Cr industry incentives alongside ICRIER 50:50 sensitivity matrix.</p>
+          <iframe src="charts/chart_05_subsidy_asymmetry_and_sensitivity.html" loading="lazy"></iframe>
+          <a class="dl-btn" href="charts/chart_05_subsidy_asymmetry_and_sensitivity.png" download>Download 300 DPI PNG</a>
+        </div>
+      </div>
+    </section>
+    <section id="scorecard" class="section">
+      <div class="card">
+        <h2>Hypotheses Scorecard (H1–H4) &amp; Top 10 Priority Blocks</h2>
+        <p>Publication scorecard generated directly from Stage 03 statistical models.</p>
+        <img class="preview" src="summary_scorecard.png" alt="Summary Scorecard" />
+        <a class="dl-btn" href="summary_scorecard.png" download>Download 300 DPI PNG</a>
+      </div>
+    </section>
+  </main>
+  <script>
+    function showTab(id, btn) {
+      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      btn.classList.add('active');
+    }
+  </script>
+</body>
+</html>
