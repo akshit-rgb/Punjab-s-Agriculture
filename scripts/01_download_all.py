@@ -32,7 +32,8 @@ import pandas as pd
 import requests
 from bs4 import BeautifulSoup
 from requests.adapters import HTTPAdapter
-from shapely.geometry import Point
+from shapely.geometry import LineString, MultiPolygon, Point, Polygon
+from shapely.ops import linemerge, polygonize
 from shapely.validation import make_valid
 from tqdm import tqdm
 from urllib3.util.retry import Retry
@@ -207,19 +208,39 @@ def download_boundaries(session: requests.Session, logger: logging.Logger, force
     raw_dir = config.RAW_SUBDIRS["boundaries"]
     zip_path = raw_dir / "Punjab.zip"
     extract_dir = raw_dir / "extracted"
+    sec_path = raw_dir / "PUNJAB_SUBDISTRICTS.geojson"
+
+    # Regenerate if legacy GPKG lacks Census pc11_subdistrict_id enrichment or has numeric district names
+    if config.BLOCKS_GPKG.exists() and not force:
+        try:
+            existing = gpd.read_file(config.BLOCKS_GPKG, rows=3)
+            has_pc11 = "pc11_subdistrict_id" in set(existing.columns)
+            has_text_dist = "district_name" in existing.columns and not existing["district_name"].astype(str).str.match(r"^\d+(\.0)?$").all()
+            if has_pc11 and has_text_dist:
+                logger.info("Skip-if-exists: %s (Census-enriched)", config.BLOCKS_GPKG.name)
+                return config.BLOCKS_GPKG
+            logger.info("Refreshing %s with official Census 2011 district/subdistrict names.", config.BLOCKS_GPKG.name)
+        except Exception:
+            pass
 
     if download_file_resumable(session, config.BOUNDARY_PRIMARY_URL, zip_path, logger, force=force) and zip_path.exists():
         safe_extract_zip(zip_path, extract_dir)
     else:
-        logger.warning("Primary boundary download failed. Scanning %s; fallback portals:", raw_dir)
+        logger.warning("Primary boundary download failed; trying secondary GeoJSON (%s)...", config.BOUNDARY_SECONDARY_URL)
+        download_file_resumable(session, config.BOUNDARY_SECONDARY_URL, sec_path, logger, force=force)
         for k, u in config.BOUNDARY_FALLBACK_URLS.items():
-            logger.info("  %s: %s", k, u)
+            logger.info("  Manual fallback [%s]: %s", k, u)
+
+    # Always fetch PUNJAB_SUBDISTRICTS.geojson so unnamed block shapefiles get official Census district/tehsil names & codes
+    download_file_resumable(session, config.BOUNDARY_SECONDARY_URL, sec_path, logger, force=force)
 
     for z in raw_dir.glob("*.zip"):
         if z != zip_path:
             safe_extract_zip(z, extract_dir / z.stem)
 
-    cands = _find_vector_files(raw_dir)
+    cands = [p for p in _find_vector_files(raw_dir) if p.name != sec_path.name]
+    if not cands:
+        cands = _find_vector_files(raw_dir)
     if not cands:
         logger.error("No boundary vector found in %s.", raw_dir)
         return None
@@ -252,11 +273,39 @@ def download_boundaries(session: requests.Session, logger: logging.Logger, force
         return None
 
     b_col = _pick([r"block_?name", r"blk_?name", r"cd_?block", r"sub_?dist", r"sdtname", r"tehsil", r"^name$"])
-    d_col = _pick([r"dist_?name", r"dtname", r"district", r"^dist$"])
-    c_col = _pick([r"block_?code", r"blk_?code", r"sdtcode", r"lgd_?code", r"pc11_subdist"])
+    d_col = _pick([r"dist_?name", r"dtname", r"^district$", r"^dist$"])
+    c_col = _pick([r"block_?code", r"blk_?code", r"sdtcode", r"lgd_?code", r"pc11_subdist", r"^block_id$"])
 
     gdf["block_name"] = gdf[b_col].astype(str).str.strip() if b_col else [f"Block_{i+1}" for i in range(len(gdf))]
     gdf["district_name"] = gdf[d_col].astype(str).str.strip() if d_col else "Punjab"
+
+    # Enrich with Census 2011 subdistrict codes/names via centroid spatial join
+    if sec_path.exists():
+        try:
+            sub_gdf = clean_geometries(gpd.read_file(sec_path)).to_crs(config.CRS)
+            sub_gdf["pc11_district_id"] = sub_gdf["dtcode11"].astype(str).str.strip().str.replace(r"\.0$", "", regex=True).str.zfill(3)
+            sub_gdf["pc11_subdistrict_id"] = sub_gdf["sdtcode11"].astype(str).str.strip().str.replace(r"\.0$", "", regex=True).str.zfill(5)
+            cent = gdf.to_crs(config.CRS)[["geometry"]].copy()
+            cent["geometry"] = cent.geometry.centroid
+            sj = gpd.sjoin(cent, sub_gdf[["pc11_district_id", "pc11_subdistrict_id", "dtname", "sdtname", "geometry"]], how="left", predicate="within")
+            miss = sj["pc11_subdistrict_id"].isna()
+            if miss.any():
+                near = gpd.sjoin_nearest(cent[miss], sub_gdf[["pc11_district_id", "pc11_subdistrict_id", "dtname", "sdtname", "geometry"]], how="left")
+                sj.loc[miss, ["pc11_district_id", "pc11_subdistrict_id", "dtname", "sdtname"]] = near[["pc11_district_id", "pc11_subdistrict_id", "dtname", "sdtname"]].values
+            sj = sj[~sj.index.duplicated(keep="first")].reindex(gdf.index)
+            gdf["pc11_district_id"] = sj["pc11_district_id"].values
+            gdf["pc11_subdistrict_id"] = sj["pc11_subdistrict_id"].values
+            if not d_col:
+                gdf["district_name"] = sj["dtname"].fillna("Punjab").astype(str).str.strip().values
+            if not b_col:
+                raw_tehsil = sj["sdtname"].fillna("Block").astype(str).str.strip()
+                dup_cnt = raw_tehsil.groupby(raw_tehsil).cumcount() + 1
+                tot_cnt = raw_tehsil.groupby(raw_tehsil).transform("size")
+                gdf["block_name"] = np.where(tot_cnt > 1, raw_tehsil + " (" + dup_cnt.astype(str) + ")", raw_tehsil)
+            logger.info("Enriched %d/%d blocks with Census 2011 subdistrict metadata.", gdf["pc11_subdistrict_id"].notna().sum(), len(gdf))
+        except Exception as exc:
+            logger.warning("Subdistrict metadata join skipped (%s).", exc)
+
     gdf["block_uid"] = (
         gdf[c_col].astype(str).str.strip() if c_col
         else gdf["district_name"].str.upper().str.replace(r"\W+", "_", regex=True) + "__" + gdf["block_name"].str.upper().str.replace(r"\W+", "_", regex=True)
@@ -271,7 +320,7 @@ def download_boundaries(session: requests.Session, logger: logging.Logger, force
 
     export_gee_shapefile(
         gdf_utm, config.BLOCKS_GEE_SHP,
-        {"block_uid": "block_uid", "block_name": "block_nm", "district_name": "dist_nm", "block_area_ha": "area_ha"},
+        {"block_uid": "block_uid", "block_name": "block_nm", "district_name": "dist_nm", "pc11_subdistrict_id": "pc11_subd", "block_area_ha": "area_ha"},
         logger,
     )
     return config.BLOCKS_GPKG
@@ -292,12 +341,12 @@ def _normalize_cgwb_df(df: pd.DataFrame, src: str, logger: logging.Logger) -> pd
 
     lat_c = _find([r"^lat(itude)?$", r"lat_dd", r"y_coord"])
     lon_c = _find([r"^lon(gitude)?$", r"^long$", r"lon_dd", r"x_coord"])
-    dt_c = _find([r"date", r"time", r"obs_?dt", r"timestamp", r"year"])
-    val_c = _find([r"water_?level", r"dt_?to_?water", r"gwl", r"data_?value", r"wl_?m", r"depth"])
-    id_c = _find([r"station_?code", r"site_?id", r"wl_?code", r"station_?id", r"well_?id"])
-    nm_c = _find([r"station_?name", r"site_?name", r"village", r"location"])
-    ds_c = _find([r"dist(rict)?"])
-    bl_c = _find([r"block", r"tehsil", r"taluk"])
+    dt_c = _find([r"date", r"time", r"obs_?dt", r"timestamp", r"acquisition", r"year"])
+    val_c = _find([r"groundwater[\s_]*level", r"water[\s_]*level", r"dt_?to_?water", r"gwl", r"data_?value", r"wl_?m", r"depth"])
+    id_c = _find([r"station_?code", r"site_?id", r"wl_?code", r"station_?id", r"well_?id", r"^station$"])
+    nm_c = _find([r"station_?name", r"site_?name", r"^station$", r"village", r"location"])
+    ds_c = _find([r"^district$", r"dist(rict)?"])
+    bl_c = _find([r"^block$", r"block", r"tehsil", r"taluk"])
 
     if not (lat_c and lon_c and val_c):
         logger.warning("Skipping %s: missing lat/lon/gwl columns.", src)
@@ -403,8 +452,79 @@ def download_groundwater(session: requests.Session, logger: logging.Logger, forc
 # ---------------------------------------------------------------------------
 # 3. OSM Industrial, Power Grid, Roads/Railways + PSPCL
 # ---------------------------------------------------------------------------
-def _ox_features(place: str, tags: Dict[str, Any]) -> gpd.GeoDataFrame:
-    return ox.features_from_place(place, tags=tags) if hasattr(ox, "features_from_place") else ox.geometries_from_place(place, tags=tags)
+OVERPASS_ENDPOINTS = [
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+]
+
+
+def _overpass_query_geom(ql: str, session: requests.Session, logger: logging.Logger) -> gpd.GeoDataFrame:
+    last_exc: Optional[Exception] = None
+    for ep in OVERPASS_ENDPOINTS:
+        try:
+            resp = session.post(ep, data={"data": ql}, timeout=(20, 120))
+            if resp.status_code != 200:
+                logger.warning("Overpass %s returned HTTP %d", ep, resp.status_code)
+                continue
+            data = resp.json()
+            rows: List[Dict[str, Any]] = []
+            for el in data.get("elements", []):
+                etype = el.get("type")
+                tags = el.get("tags", {}) or {}
+                geom = None
+                if etype == "node" and "lat" in el and "lon" in el:
+                    geom = Point(float(el["lon"]), float(el["lat"]))
+                elif etype == "way":
+                    pts = [(float(p["lon"]), float(p["lat"])) for p in el.get("geometry", []) if "lon" in p and "lat" in p]
+                    if len(pts) >= 4 and pts[0] == pts[-1] and any(k in tags for k in ("landuse", "industrial", "power", "building", "amenity", "area")):
+                        geom = Polygon(pts)
+                    elif len(pts) >= 2:
+                        geom = LineString(pts)
+                elif etype == "relation":
+                    outer_lines = []
+                    for mem in el.get("members", []):
+                        if mem.get("role", "outer") in ("outer", "") and mem.get("geometry"):
+                            mpts = [(float(p["lon"]), float(p["lat"])) for p in mem["geometry"] if "lon" in p and "lat" in p]
+                            if len(mpts) >= 2:
+                                outer_lines.append(LineString(mpts))
+                    if outer_lines:
+                        polys = list(polygonize(linemerge(outer_lines)))
+                        if polys:
+                            geom = polys[0] if len(polys) == 1 else MultiPolygon(polys)
+                if geom is not None and not geom.is_empty:
+                    rec = {k: tags.get(k, "") for k in ("name", "landuse", "industrial", "power", "voltage", "highway", "railway", "ref")}
+                    rec["osm_type"] = etype
+                    rec["osm_id"] = str(el.get("id", ""))
+                    rec["geometry"] = geom
+                    rows.append(rec)
+            if rows:
+                gdf = gpd.GeoDataFrame(rows, geometry="geometry", crs=config.GEOGRAPHIC_CRS)
+                logger.info("Overpass %s yielded %d features.", ep, len(gdf))
+                return gdf
+        except Exception as exc:
+            last_exc = exc
+            time.sleep(2)
+    raise last_exc if last_exc else RuntimeError("All direct Overpass endpoints failed.")
+
+
+def _ox_features_punjab(tags: Dict[str, Any]) -> gpd.GeoDataFrame:
+    last_exc: Optional[Exception] = None
+    for ep in OVERPASS_ENDPOINTS:
+        ox.settings.overpass_url = ep
+        try:
+            return ox.features_from_bbox(bbox=config.PUNJAB_BBOX_4326, tags=tags)
+        except Exception as exc:
+            last_exc = exc
+            time.sleep(2)
+    raise last_exc if last_exc else RuntimeError("All Overpass endpoints failed.")
+
+
+def _clip_to_punjab_blocks(gdf_utm: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+    if gdf_utm.empty or not config.BLOCKS_GPKG.exists():
+        return gdf_utm
+    pb_union = gpd.read_file(config.BLOCKS_GPKG).to_crs(config.CRS).geometry.unary_union
+    return gpd.clip(gdf_utm, pb_union)
 
 
 def scrape_pspcl_outages(session: requests.Session, out_csv: Path, logger: logging.Logger, allow_insecure_ssl: bool = False) -> None:
@@ -441,16 +561,32 @@ def download_osm_and_pspcl(session: requests.Session, logger: logging.Logger, fo
 
     ox.settings.use_cache = True
     ox.settings.cache_folder = str(raw_dir / "osmnx_cache")
-    ox.settings.requests_timeout = 240
+    ox.settings.requests_timeout = 90
+    ox.settings.overpass_rate_limit = False
+    ox.settings.max_query_area_size = 500_000_000_000
+    minx, miny, maxx, maxy = config.PUNJAB_BBOX_4326
+    bbox_str = f"{miny},{minx},{maxy},{maxx}"
 
     # Industrial footprints
     if force or not config.INDUSTRIAL_GPKG.exists():
         try:
-            ind = _ox_features("Punjab, India", {"landuse": "industrial", "industrial": True}).reset_index()
+            ql_ind = f'[out:json][timeout:90];(nwr["landuse"="industrial"]({bbox_str});nwr["industrial"]({bbox_str}););out geom;'
+            try:
+                ind = _overpass_query_geom(ql_ind, session, logger)
+            except Exception:
+                ind = _ox_features_punjab({"landuse": "industrial", "industrial": True}).reset_index()
             if ind.crs is None:
                 ind = ind.set_crs(config.GEOGRAPHIC_CRS)
-            ind = clean_geometries(ind)
-            ind = ind[ind.geometry.geom_type.isin(["Polygon", "MultiPolygon"])].copy().to_crs(config.CRS)
+            ind = clean_geometries(ind).to_crs(config.CRS)
+            # Keep polygonal industrial zones; buffer tagged industrial points by 150m if few polys
+            polys = ind[ind.geometry.geom_type.isin(["Polygon", "MultiPolygon"])].copy()
+            pts = ind[ind.geometry.geom_type.isin(["Point", "MultiPoint"])].copy()
+            if not pts.empty:
+                pts["geometry"] = pts.geometry.buffer(150.0)
+                ind = pd.concat([polys, pts], ignore_index=True)
+            else:
+                ind = polys
+            ind = _clip_to_punjab_blocks(clean_geometries(gpd.GeoDataFrame(ind, geometry="geometry", crs=config.CRS)))
             ind["ind_uid"] = [f"IND_{i+1:05d}" for i in range(len(ind))]
             ind["area_ha"] = ind.geometry.area / 10_000.0
             for c in ("landuse", "industrial", "name"):
@@ -465,10 +601,14 @@ def download_osm_and_pspcl(session: requests.Session, logger: logging.Logger, fo
     # Power substations & lines
     if force or not (config.SUBSTATIONS_GPKG.exists() and config.POWER_LINES_GPKG.exists()):
         try:
-            pwr = _ox_features("Punjab, India", {"power": ["substation", "plant", "line", "minor_line"]}).reset_index()
+            ql_pwr = f'[out:json][timeout:90];(nwr["power"="substation"]({bbox_str});nwr["power"="plant"]({bbox_str});way["power"~"line|minor_line"]({bbox_str}););out geom;'
+            try:
+                pwr = _overpass_query_geom(ql_pwr, session, logger)
+            except Exception:
+                pwr = _ox_features_punjab({"power": ["substation", "plant", "line", "minor_line"]}).reset_index()
             if pwr.crs is None:
                 pwr = pwr.set_crs(config.GEOGRAPHIC_CRS)
-            pwr = clean_geometries(pwr).to_crs(config.CRS)
+            pwr = _clip_to_punjab_blocks(clean_geometries(pwr).to_crs(config.CRS))
             subs = pwr[pwr["power"].isin(["substation", "plant"])].copy() if "power" in pwr.columns else pwr[pwr.geometry.geom_type.isin(["Point", "Polygon", "MultiPolygon"])].copy()
             lines = pwr[pwr["power"].isin(["line", "minor_line"])].copy() if "power" in pwr.columns else pwr[pwr.geometry.geom_type.isin(["LineString", "MultiLineString"])].copy()
             if not subs.empty:
@@ -482,19 +622,25 @@ def download_osm_and_pspcl(session: requests.Session, logger: logging.Logger, fo
         except Exception as exc:
             logger.warning("OSM power Overpass failed (%s).", exc)
 
-    # Major highways (NH-44 / trunk / motorway / primary) & Railways
+    # Major highways (NH-44 / trunk / motorway) & Railways
     if force or not config.ROADS_RAIL_GPKG.exists():
         try:
-            logger.info("Querying OSM major highways & railways for Punjab, India...")
-            roads = _ox_features("Punjab, India", {"highway": ["motorway", "trunk", "primary"]}).reset_index()
-            rails = _ox_features("Punjab, India", {"railway": "rail"}).reset_index()
+            logger.info("Querying OSM major highways (motorway/trunk) & railways for Punjab...")
+            ql_hw = f'[out:json][timeout:90];way["highway"~"motorway|trunk"]({bbox_str});out geom;'
+            ql_rw = f'[out:json][timeout:90];way["railway"="rail"]({bbox_str});out geom;'
+            try:
+                roads = _overpass_query_geom(ql_hw, session, logger)
+                rails = _overpass_query_geom(ql_rw, session, logger)
+            except Exception:
+                roads = _ox_features_punjab({"highway": ["motorway", "trunk"]}).reset_index()
+                rails = _ox_features_punjab({"railway": "rail"}).reset_index()
             parts = []
             for tag_lbl, df_part in (("highway", roads), ("railway", rails)):
                 if not df_part.empty:
                     if df_part.crs is None:
                         df_part = df_part.set_crs(config.GEOGRAPHIC_CRS)
                     df_part = clean_geometries(df_part)
-                    df_part = df_part[df_part.geometry.geom_type.isin(["LineString", "MultiLineString"])].copy().to_crs(config.CRS)
+                    df_part = _clip_to_punjab_blocks(df_part[df_part.geometry.geom_type.isin(["LineString", "MultiLineString"])].copy().to_crs(config.CRS))
                     df_part["corridor_type"] = tag_lbl
                     keep = [c for c in ("corridor_type", "name", "ref", "highway", "railway", "geometry") if c in df_part.columns]
                     parts.append(df_part[keep])
@@ -507,40 +653,34 @@ def download_osm_and_pspcl(session: requests.Session, logger: logging.Logger, fo
 
 
 # ---------------------------------------------------------------------------
-# 4. SHRUG v2.2 Pakora (Immediate Filter to Punjab pc11_state_id == "03")
+# 4. SHRUG v2.2 Pakora (Immediate Filter to Punjab State Code '03')
 # ---------------------------------------------------------------------------
 SHRUG_PATTERNS = {
-    "shrid_loc_names": r"shrid.*loc.*names",
-    "shrid_pc11subdist_key": r"(shrid.*pc11.*subdist|pc11subdist.*key)",
-    "shrug_shrid_poly": r"shrid.*poly",
-    "ec05": r"ec05",
-    "ec13": r"ec13",
-    "pc11_pca": r"pc11.*pca",
-    "pc11_vd": r"pc11.*vd",
+    "shrid_loc_names": r"^shrid_loc_names\.(tab|csv)$",
+    "shrid_pc11subdist_key": r"^shrid_pc11subdist_key\.(tab|csv)$",
+    "shrid_pc01dist_key": r"^shrid_pc01dist_key\.(tab|csv)$",
+    "ec05_pc01dist": r"^ec05_pc01dist\.(tab|csv)$",
+    "ec13_pc11subdist": r"^ec13_pc11subdist\.(tab|csv)$",
+    "pc11_pca_pc11subdist": r"^pc11_pca_clean_pc11subdist\.(tab|csv)$",
+    "pc11_vd_pc11subdist": r"^pc11_vd_clean_pc11subdist\.(tab|csv)$",
 }
 
 
-def _read_shrug_filtered(path: Path, shrids: Optional[set] = None, state_filter: bool = False) -> pd.DataFrame:
-    if path.suffix.lower() == ".csv":
-        chunks = []
-        for chunk in pd.read_csv(path, chunksize=100_000, low_memory=False):
-            if state_filter and "pc11_state_id" in chunk.columns:
-                st = chunk["pc11_state_id"].astype(str).str.strip().str.replace(r"\.0$", "", regex=True).str.zfill(2)
-                chunk = chunk[st == config.STUDY_STATE_CODE_PC11]
-            elif shrids is not None and "shrid2" in chunk.columns:
-                chunk = chunk[chunk["shrid2"].astype(str).isin(shrids)]
-            if not chunk.empty:
-                chunks.append(chunk)
-        return pd.concat(chunks, ignore_index=True) if chunks else pd.DataFrame()
-    if path.suffix.lower() == ".dta":
-        df = pd.read_stata(path)
-        if state_filter and "pc11_state_id" in df.columns:
-            st = df["pc11_state_id"].astype(str).str.strip().str.replace(r"\.0$", "", regex=True).str.zfill(2)
-            return df[st == config.STUDY_STATE_CODE_PC11]
-        if shrids is not None and "shrid2" in df.columns:
-            return df[df["shrid2"].astype(str).isin(shrids)]
-        return df
-    return pd.DataFrame()
+def _read_shrug_punjab(path: Path) -> pd.DataFrame:
+    sep = "\t" if path.suffix.lower() == ".tab" else ","
+    chunks = []
+    for chunk in pd.read_csv(path, sep=sep, chunksize=100_000, low_memory=False, dtype=str):
+        if "pc11_state_id" in chunk.columns:
+            st = chunk["pc11_state_id"].astype(str).str.strip().str.replace(r"\.0$", "", regex=True).str.zfill(2)
+            chunk = chunk[st == config.STUDY_STATE_CODE_PC11]
+        elif "pc01_state_id" in chunk.columns:
+            st = chunk["pc01_state_id"].astype(str).str.strip().str.replace(r"\.0$", "", regex=True).str.zfill(2)
+            chunk = chunk[st == config.STUDY_STATE_CODE_PC11]
+        elif "shrid2" in chunk.columns:
+            chunk = chunk[chunk["shrid2"].astype(str).str.startswith("11-03-")]
+        if not chunk.empty:
+            chunks.append(chunk)
+    return pd.concat(chunks, ignore_index=True) if chunks else pd.DataFrame()
 
 
 def download_shrug(session: requests.Session, logger: logging.Logger, force: bool = False) -> Optional[Path]:
@@ -550,8 +690,6 @@ def download_shrug(session: requests.Session, logger: logging.Logger, force: boo
         return config.SHRUG_GPKG
 
     raw_dir = config.RAW_SUBDIRS["shrug"]
-    extract_dir = raw_dir / "extracted"
-
     try:
         files_meta = session.get(config.SHRUG_DATAVERSE_API_URL, timeout=(20, 90)).json()["data"]["latestVersion"]["files"]
         for key, pat in SHRUG_PATTERNS.items():
@@ -560,87 +698,88 @@ def download_shrug(session: requests.Session, logger: logging.Logger, force: boo
                 dfm = entry.get("dataFile", {})
                 fn = str(dfm.get("filename", "") or entry.get("label", ""))
                 if re.search(pat, fn, re.I):
-                    low = fn.lower()
-                    score = 0 if ("csv" in low or "gpkg" in low) else (1 if ("shp" in low or "geojson" in low) else (3 if "dta" in low else 2))
-                    cands.append((score, fn, dfm["id"]))
+                    cands.append((fn, dfm["id"]))
             if cands:
-                cands.sort(key=lambda x: (x[0], len(x[1])))
-                _, fname, fid = cands[0]
+                fname, fid = sorted(cands, key=lambda x: len(x[0]))[0]
                 download_file_resumable(session, config.SHRUG_DATAFILE_BASE_URL.format(file_id=fid), raw_dir / fname, logger, force=force)
     except Exception as exc:
-        logger.warning("Dataverse API unavailable (%s); scanning %s for manual ZIPs.", exc, raw_dir)
-
-    for z in raw_dir.glob("*.zip"):
-        safe_extract_zip(z, extract_dir / z.stem)
+        logger.warning("Dataverse API unavailable (%s); scanning %s.", exc, raw_dir)
 
     def _find_shrug(pat: str) -> Optional[Path]:
-        hits = [p for p in raw_dir.rglob("*") if p.is_file() and p.suffix.lower() in (".csv", ".dta", ".gpkg", ".shp", ".geojson") and re.search(pat, p.name, re.I) and "__MACOSX" not in str(p)]
-        prio = {".csv": 0, ".gpkg": 1, ".shp": 2, ".geojson": 3, ".dta": 4}
-        return sorted(hits, key=lambda p: (prio.get(p.suffix.lower(), 9), p.name))[0] if hits else None
+        hits = [p for p in raw_dir.rglob("*") if p.is_file() and re.search(pat, p.name, re.I) and "__MACOSX" not in str(p)]
+        return sorted(hits)[0] if hits else None
 
-    loc_f = _find_shrug(SHRUG_PATTERNS["shrid_loc_names"])
-    if not loc_f:
-        logger.error("SHRUG shrid_loc_names not found in %s.", raw_dir)
+    f_key11 = _find_shrug(SHRUG_PATTERNS["shrid_pc11subdist_key"])
+    f_ec13 = _find_shrug(SHRUG_PATTERNS["ec13_pc11subdist"])
+    f_pca = _find_shrug(SHRUG_PATTERNS["pc11_pca_pc11subdist"])
+    f_vd = _find_shrug(SHRUG_PATTERNS["pc11_vd_pc11subdist"])
+    if not (f_ec13 and f_vd):
+        logger.error("Essential SHRUG subdistrict files missing in %s.", raw_dir)
         return None
 
-    loc_df = _read_shrug_filtered(loc_f, state_filter=True)
-    if loc_df.empty:
-        return None
-    key_col = "shrid2" if "shrid2" in loc_df.columns else "shrid"
-    loc_df[key_col] = loc_df[key_col].astype(str)
-    pb_shrids = set(loc_df[key_col].unique())
-    merged = loc_df.copy()
+    # Save Punjab filtered SHRID lookup CSV as audit trace
+    if f_key11:
+        k11 = _read_shrug_punjab(f_key11)
+        f_loc = _find_shrug(SHRUG_PATTERNS["shrid_loc_names"])
+        if f_loc and not k11.empty:
+            loc = _read_shrug_punjab(f_loc)
+            if not loc.empty:
+                k11 = k11.merge(loc.drop_duplicates("shrid2"), on="shrid2", how="left")
+        k11.to_csv(config.PROCESSED_DIR / "punjab_shrug_shrids.csv", index=False)
+        logger.info("Filtered %d Punjab SHRIDs -> punjab_shrug_shrids.csv", len(k11))
 
-    for tag in ("shrid_pc11subdist_key", "ec05", "ec13", "pc11_pca", "pc11_vd"):
-        fp = _find_shrug(SHRUG_PATTERNS[tag])
-        if fp:
-            tdf = _read_shrug_filtered(fp, shrids=pb_shrids)
-            if not tdf.empty and key_col in tdf.columns:
-                tdf[key_col] = tdf[key_col].astype(str)
-                cols = [c for c in tdf.columns if c not in merged.columns or c == key_col]
-                merged = merged.merge(tdf[cols].drop_duplicates(key_col), on=key_col, how="left")
+    df13 = _read_shrug_punjab(f_ec13)
+    df13["pc11_subdistrict_id"] = df13["pc11_subdistrict_id"].astype(str).str.strip().str.replace(r"\.0$", "", regex=True).str.zfill(5)
+    dfvd = _read_shrug_punjab(f_vd)
+    dfvd["pc11_subdistrict_id"] = dfvd["pc11_subdistrict_id"].astype(str).str.strip().str.replace(r"\.0$", "", regex=True).str.zfill(5)
+    merged = df13.merge(dfvd, on="pc11_subdistrict_id", how="outer", suffixes=("", "_vd"))
 
-    def _pick(pats: Sequence[str]) -> Optional[str]:
-        for p in pats:
-            for c in merged.columns:
-                if re.search(p, c, re.I):
-                    return c
-        return None
+    if f_pca:
+        dfp = _read_shrug_punjab(f_pca)
+        dfp["pc11_subdistrict_id"] = dfp["pc11_subdistrict_id"].astype(str).str.strip().str.replace(r"\.0$", "", regex=True).str.zfill(5)
+        keep_p = [c for c in ("pc11_subdistrict_id", "pc11_pca_tot_p", "pc11_pca_tot_work_p", "pc11_pca_main_cl_p", "pc11_pca_main_al_p") if c in dfp.columns]
+        merged = merged.merge(dfp[keep_p].drop_duplicates("pc11_subdistrict_id"), on="pc11_subdistrict_id", how="left")
 
-    c05 = _pick([r"^ec05_emp_manuf", r"^ec05_mfg_emp", r"^ec05_emp_all"])
-    c13 = _pick([r"^ec13_emp_manuf", r"^ec13_mfg_emp", r"^ec13_emp_all"])
-    if c05 and c13:
-        merged["mfg_emp_2005"] = pd.to_numeric(merged[c05], errors="coerce")
-        merged["mfg_emp_2013"] = pd.to_numeric(merged[c13], errors="coerce")
+    merged["mfg_emp_2013"] = pd.to_numeric(merged.get("ec13_emp_manuf", merged.get("ec13_emp_all")), errors="coerce")
+
+    # Apportion exact EC2005 Census-2001 district manufacturing employment via SHRID pc01dist -> pc11subdist key
+    f_ec05 = _find_shrug(SHRUG_PATTERNS["ec05_pc01dist"])
+    f_k01 = _find_shrug(SHRUG_PATTERNS["shrid_pc01dist_key"])
+    if f_ec05 and f_k01 and f_key11:
+        k01 = _read_shrug_punjab(f_k01)
+        k11_sub = _read_shrug_punjab(f_key11)
+        cross = k11_sub[["shrid2", "pc11_subdistrict_id"]].merge(k01[["shrid2", "pc01_district_id"]], on="shrid2", how="inner")
+        cross["pc11_subdistrict_id"] = cross["pc11_subdistrict_id"].astype(str).str.zfill(5)
+        cross["pc01_district_id"] = cross["pc01_district_id"].astype(str).str.zfill(2)
+        sub_to_d01 = cross.groupby("pc11_subdistrict_id")["pc01_district_id"].agg(lambda s: s.value_counts().index[0]).reset_index()
+        merged = merged.merge(sub_to_d01, on="pc11_subdistrict_id", how="left")
+
+        df05 = _read_shrug_punjab(f_ec05)
+        df05["pc01_district_id"] = df05["pc01_district_id"].astype(str).str.strip().str.replace(r"\.0$", "", regex=True).str.zfill(2)
+        df05["d05_mfg"] = pd.to_numeric(df05.get("ec05_emp_manuf", df05.get("ec05_emp_all")), errors="coerce")
+        merged = merged.merge(df05[["pc01_district_id", "d05_mfg"]].drop_duplicates("pc01_district_id"), on="pc01_district_id", how="left")
+        d13_sum = merged.groupby("pc01_district_id")["mfg_emp_2013"].transform("sum")
+        merged["mfg_emp_2005"] = np.where(d13_sum > 0, merged["mfg_emp_2013"] * (merged["d05_mfg"] / d13_sum), np.nan)
         merged["mfg_emp_chg_05_13"] = merged["mfg_emp_2013"] - merged["mfg_emp_2005"]
         merged["mfg_emp_pct_chg_05_13"] = np.where(merged["mfg_emp_2005"] > 0, 100.0 * merged["mfg_emp_chg_05_13"] / merged["mfg_emp_2005"], np.nan)
 
-    tw_c = _pick([r"^pc11_vd_tw_irr", r"tubewell.*irr", r"tw_irr"])
-    ca_c = _pick([r"^pc11_vd_can_irr", r"canal.*irr", r"can_irr"])
-    if tw_c and ca_c:
-        tw = pd.to_numeric(merged[tw_c], errors="coerce").fillna(0.0).clip(lower=0.0)
-        ca = pd.to_numeric(merged[ca_c], errors="coerce").fillna(0.0).clip(lower=0.0)
-        merged["tubewell_share"] = np.where((tw + ca) > 0, tw / (tw + ca), np.nan)
-        merged["canal_share"] = np.where((tw + ca) > 0, ca / (tw + ca), np.nan)
+    tw = pd.to_numeric(merged.get("pc11_vd_land_wl_tw_irr"), errors="coerce").fillna(0.0).clip(lower=0.0)
+    ca = pd.to_numeric(merged.get("pc11_vd_land_canal_irr"), errors="coerce").fillna(0.0).clip(lower=0.0)
+    merged["tubewell_share"] = np.where((tw + ca) > 0, tw / (tw + ca), np.nan)
+    merged["canal_share"] = np.where((tw + ca) > 0, ca / (tw + ca), np.nan)
 
-    poly_f = _find_shrug(SHRUG_PATTERNS["shrug_shrid_poly"])
-    if not poly_f:
-        logger.error("SHRUG polygon layer not found in %s.", raw_dir)
-        return None
-
-    poly = gpd.read_file(poly_f)
-    pk = "shrid2" if "shrid2" in poly.columns else "shrid"
-    poly[pk] = poly[pk].astype(str)
-    poly = poly[poly[pk].isin(pb_shrids)].copy()
-
-    sgdf = poly[[pk, "geometry"]].merge(merged, left_on=pk, right_on=key_col, how="inner")
-    sgdf = clean_geometries(sgdf)
-    if sgdf.crs is None:
-        sgdf = sgdf.set_crs(config.GEOGRAPHIC_CRS)
+    # Join subdistrict SHRUG table onto PUNJAB_SUBDISTRICTS.geojson in EPSG:32643
+    sub_geo = config.RAW_SUBDIRS["boundaries"] / "PUNJAB_SUBDISTRICTS.geojson"
+    if not sub_geo.exists():
+        download_file_resumable(session, config.BOUNDARY_SECONDARY_URL, sub_geo, logger, force=False)
+    poly = clean_geometries(gpd.read_file(sub_geo))
+    poly["pc11_subdistrict_id"] = poly["sdtcode11"].astype(str).str.strip().str.replace(r"\.0$", "", regex=True).str.zfill(5)
+    sgdf = poly[["pc11_subdistrict_id", "dtname", "sdtname", "geometry"]].merge(merged.drop_duplicates("pc11_subdistrict_id"), on="pc11_subdistrict_id", how="inner")
     sgdf_utm = sanitize_gdf_for_gpkg(sgdf.to_crs(config.CRS))
     sgdf_utm["shrid_area_ha"] = sgdf_utm.geometry.area / 10_000.0
-    sgdf_utm.to_file(config.SHRUG_GPKG, driver="GPKG")
-    logger.info("Saved %s (%d SHRIDs)", config.SHRUG_GPKG.name, len(sgdf_utm))
+    keep_cols = [c for c in ("pc11_subdistrict_id", "pc01_district_id", "dtname", "sdtname", "tubewell_share", "canal_share", "mfg_emp_2005", "mfg_emp_2013", "mfg_emp_chg_05_13", "mfg_emp_pct_chg_05_13", "pc11_pca_tot_p", "pc11_vd_land_wl_tw_irr", "pc11_vd_land_canal_irr", "shrid_area_ha", "geometry") if c in sgdf_utm.columns]
+    sgdf_utm[keep_cols].to_file(config.SHRUG_GPKG, driver="GPKG")
+    logger.info("Saved %s (%d Punjab subdistricts with SHRUG EC05/EC13/PC11)", config.SHRUG_GPKG.name, len(sgdf_utm))
     return config.SHRUG_GPKG
 
 

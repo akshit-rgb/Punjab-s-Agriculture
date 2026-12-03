@@ -18,16 +18,19 @@ Exports clean tabular outputs to `data\\processed\\`.
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import geemap
 import geopandas as gpd
 import numpy as np
 import pandas as pd
-from shapely.geometry import Point
+import rasterio
+from rasterio.features import rasterize
+from shapely.geometry import Point, shape
 
 BASE_DIR = Path(r"C:\Users\gkd\Downloads\punjab_project")
 if str(BASE_DIR) not in sys.path:
@@ -44,18 +47,22 @@ def _gee_asset_exists(ee: Any, asset_id: str) -> bool:
         return False
 
 
-def get_study_fc(ee: Any, logger: logging.Logger) -> Tuple[Any, str, bool]:
+def get_study_fc(ee: Any, blocks_gdf: gpd.GeoDataFrame, logger: logging.Logger) -> Tuple[Any, str, bool]:
     if _gee_asset_exists(ee, config.GEE_BLOCKS_ASSET):
         logger.info("Using custom GEE block asset: %s", config.GEE_BLOCKS_ASSET)
         return ee.FeatureCollection(config.GEE_BLOCKS_ASSET), "block_uid", True
 
-    logger.warning("Custom asset %s not found; falling back to %s.", config.GEE_BLOCKS_ASSET, config.GEE_FALLBACK_GAUL_COLLECTION)
-    fc = (
-        ee.FeatureCollection(config.GEE_FALLBACK_GAUL_COLLECTION)
-        .filter(ee.Filter.eq("ADM0_NAME", "India"))
-        .filter(ee.Filter.eq("ADM1_NAME", "Punjab"))
-    )
-    return fc, "ADM2_NAME", False
+    try:
+        logger.info("Using local %s polygons (%d blocks) directly in Earth Engine.", config.BLOCKS_GPKG.name, len(blocks_gdf))
+        return _gdf_to_ee_fc(blocks_gdf, "block_uid"), "block_uid", True
+    except Exception as exc:
+        logger.warning("Local block upload failed (%s); falling back to %s.", exc, config.GEE_FALLBACK_GAUL_COLLECTION)
+        fc = (
+            ee.FeatureCollection(config.GEE_FALLBACK_GAUL_COLLECTION)
+            .filter(ee.Filter.eq("ADM0_NAME", "India"))
+            .filter(ee.Filter.eq("ADM1_NAME", "Punjab"))
+        )
+        return fc, "ADM2_NAME", False
 
 
 def _fc_to_df(fc: Any, props: List[str]) -> pd.DataFrame:
@@ -277,6 +284,190 @@ def extract_viirs_industrial(
     return blk_panel, hub_panel, blk_ind[["block_uid", "ind_mask_ha"]]
 
 
+def _find_local_export(pattern: str) -> Optional[Path]:
+    hits = [p for p in config.RAW_DIR.rglob(pattern) if p.is_file() and ".part" not in p.name]
+    return sorted(hits)[0] if hits else None
+
+
+def _build_adm2_polygons_from_csv(csv_path: Path) -> gpd.GeoDataFrame:
+    df = pd.read_csv(csv_path)
+    recs = []
+    for _, row in df.iterrows():
+        gj = row.get(".geo")
+        adm = row.get("ADM2_NAME")
+        if pd.isna(gj) or pd.isna(adm):
+            continue
+        recs.append({"ADM2_NAME": str(adm).strip(), "geometry": shape(json.loads(str(gj)))})
+    return gpd.GeoDataFrame(recs, geometry="geometry", crs=config.GEOGRAPHIC_CRS).to_crs(config.CRS)
+
+
+def _zonal_mean_from_raster(tif_path: Path, gdf_utm: gpd.GeoDataFrame, id_col: str, nodata_val: float = np.nan) -> Dict[str, float]:
+    with rasterio.open(tif_path) as src:
+        arr = src.read(1).astype("float64")
+        if src.nodata is not None:
+            arr = np.where(arr == src.nodata, np.nan, arr)
+        if not np.isnan(nodata_val):
+            arr = np.where(arr == nodata_val, np.nan, arr)
+        geoms = gdf_utm.to_crs(src.crs)
+        shapes = ((geom, idx + 1) for idx, geom in enumerate(geoms.geometry) if geom is not None and not geom.is_empty)
+        zones = rasterize(shapes, out_shape=arr.shape, transform=src.transform, fill=0, dtype="int32")
+    valid = (zones > 0) & np.isfinite(arr)
+    z_ids = zones[valid]
+    vals = arr[valid]
+    sums = np.bincount(z_ids, weights=vals, minlength=len(gdf_utm) + 1)
+    cnts = np.bincount(z_ids, minlength=len(gdf_utm) + 1)
+    out: Dict[str, float] = {}
+    for idx, key in enumerate(gdf_utm[id_col].astype(str)):
+        c = cnts[idx + 1]
+        out[key] = float(sums[idx + 1] / c) if c > 0 else np.nan
+    return out
+
+
+def _zonal_paddy_ha_from_mask(tif_path: Path, gdf_utm: gpd.GeoDataFrame, id_col: str) -> Dict[str, float]:
+    with rasterio.open(tif_path) as src:
+        arr = src.read(1)
+        px_ha = abs(src.transform.a * src.transform.e) / 10_000.0
+        geoms = gdf_utm.to_crs(src.crs)
+        shapes = ((geom, idx + 1) for idx, geom in enumerate(geoms.geometry) if geom is not None and not geom.is_empty)
+        zones = rasterize(shapes, out_shape=arr.shape, transform=src.transform, fill=0, dtype="int32")
+    mask = (zones > 0) & (arr > 0)
+    cnts = np.bincount(zones[mask], minlength=len(gdf_utm) + 1)
+    return {str(key): float(cnts[idx + 1] * px_ha) for idx, key in enumerate(gdf_utm[id_col].astype(str))}
+
+
+def run_local_gee_ingest(blocks_gdf: gpd.GeoDataFrame, logger: logging.Logger) -> Optional[int]:
+    paddy_tif = _find_local_export("05_Punjab_Paddy_Mask_2025_TIF.tif")
+    viirs_tif = _find_local_export("06_Punjab_VIIRS_JunJul_2025_TIF.tif")
+    paddy_csv = _find_local_export("Punjab_Paddy_Monoculture_Cropping_Intensity_2025_26.csv")
+    adm_geo_csv = _find_local_export("01_Punjab_Paddy_Area_2025_CSV.csv")
+    chirps_csv = _find_local_export("Punjab_CHIRPS_Monsoon_Rainfall_2014_2026.csv")
+    viirs_csv = _find_local_export("Punjab_VIIRS_NTL_Seasonal_Panel_2014_2026.csv")
+    grace_csv = _find_local_export("04_Punjab_GRACE_GW_2014_2026_CSV.csv")
+
+    if not (paddy_tif and paddy_csv and adm_geo_csv and chirps_csv and viirs_csv and grace_csv):
+        return None
+
+    logger.info("Found complete Google Earth Engine export bundle inside data\\raw\\; ingesting locally.")
+    adm_gdf = _build_adm2_polygons_from_csv(adm_geo_csv)
+    b_cent = blocks_gdf[["block_uid", "block_area_ha", "geometry"]].copy()
+    b_cent["geometry"] = b_cent.geometry.centroid
+    b_adm = gpd.sjoin(b_cent, adm_gdf[["ADM2_NAME", "geometry"]], how="left", predicate="within")
+    miss = b_adm["ADM2_NAME"].isna()
+    if miss.any():
+        near = gpd.sjoin_nearest(b_cent[miss], adm_gdf[["ADM2_NAME", "geometry"]], how="left")
+        b_adm.loc[miss, "ADM2_NAME"] = near["ADM2_NAME"].values
+    b_adm = b_adm.drop_duplicates("block_uid")[["block_uid", "block_area_ha", "ADM2_NAME"]]
+
+    # 1. Exact 30m zonal paddy_ha + district-derived cropland/monoculture shares & cropping intensity
+    paddy_ha_map = _zonal_paddy_ha_from_mask(paddy_tif, blocks_gdf, "block_uid")
+    p_df = pd.read_csv(paddy_csv)
+    p_df["ADM2_NAME"] = p_df["ADM2_NAME"].astype(str).str.strip()
+    agri = b_adm.merge(
+        p_df[["ADM2_NAME", "paddy_share_pct", "monoculture_share_pct", "cropping_intensity_pct"]].drop_duplicates("ADM2_NAME"),
+        on="ADM2_NAME", how="left",
+    )
+    agri["paddy_ha"] = agri["block_uid"].map(paddy_ha_map).fillna(0.0)
+    p_sh = pd.to_numeric(agri["paddy_share_pct"], errors="coerce").clip(lower=1.0) / 100.0
+    agri["cropland_ha"] = np.minimum(agri["block_area_ha"] * 0.96, agri["paddy_ha"] / p_sh)
+    agri["paddy_share_pct"] = np.where(agri["cropland_ha"] > 0, 100.0 * agri["paddy_ha"] / agri["cropland_ha"], agri["paddy_share_pct"])
+    agri["monoculture_ha"] = agri["cropland_ha"] * (pd.to_numeric(agri["monoculture_share_pct"], errors="coerce").fillna(75.0) / 100.0)
+    logger.info("Computed 30m zonal paddy_ha across %d blocks (total=%.1f ha).", len(agri), agri["paddy_ha"].sum())
+
+    # 2. CHIRPS annual & baseline rainfall mapped to 141 blocks
+    ch_df = pd.read_csv(chirps_csv).dropna(subset=["ADM2_NAME", "year"]).copy()
+    ch_df["ADM2_NAME"] = ch_df["ADM2_NAME"].astype(str).str.strip()
+    ch_df["year"] = ch_df["year"].astype(int)
+    ch_df = ch_df.rename(columns={"monsoon_mm": "chirps_monsoon_mm", "baseline_mm": "chirps_baseline_mm", "anomaly_pct": "chirps_anom_pct"})
+    chirps_ann = b_adm[["block_uid", "ADM2_NAME"]].merge(ch_df, on="ADM2_NAME", how="inner")
+    chirps_ann[["block_uid", "year", "chirps_monsoon_mm", "chirps_baseline_mm", "chirps_anom_pct"]].to_csv(config.GEE_CHIRPS_ANNUAL_CSV, index=False)
+    chirps_blk = chirps_ann.groupby("block_uid", as_index=False).agg(
+        chirps_baseline_mm=("chirps_baseline_mm", "mean"),
+        chirps_mean_monsoon_mm=("chirps_monsoon_mm", "mean"),
+        chirps_mean_anom_pct=("chirps_anom_pct", "mean"),
+    )
+    logger.info("Exported CHIRPS annual block table (%d rows).", len(chirps_ann))
+
+    # 3. GRACE MASCON aquifer storage time series
+    gr = pd.read_csv(grace_csv)
+    gr = gr[[c for c in ("date", "lwe_thickness_cm") if c in gr.columns]].copy()
+    gr["year"] = pd.to_datetime(gr["date"], errors="coerce").dt.year
+    gr["lwe_thickness_cm"] = pd.to_numeric(gr["lwe_thickness_cm"], errors="coerce")
+    gr = gr.dropna(subset=["lwe_thickness_cm"]).sort_values("date").reset_index(drop=True)
+    gr.to_csv(config.GEE_GRACE_MONTHLY_CSV, index=False)
+    logger.info("Exported GRACE Mascon table (%d observations).", len(gr))
+
+    # 4. VIIRS NTL 2014-2026 seasonal panel weighted by exact 500m Jun-Jul 2025 industrial-masked raster
+    ind_mask_df = pd.DataFrame({"block_uid": blocks_gdf["block_uid"], "ind_mask_ha": 0.0})
+    blk_ind_geom = blocks_gdf[["block_uid", "geometry"]].copy()
+    hub_pts = gpd.GeoDataFrame(
+        [{"hub_name": k, "geometry": Point(lon, lat)} for k, (lat, lon) in config.INDUSTRIAL_HUBS_4326.items()],
+        crs=config.GEOGRAPHIC_CRS,
+    ).to_crs(config.CRS)
+    hub_pts["geometry"] = hub_pts.geometry.buffer(5000.0)
+    hub_adm = gpd.sjoin(hub_pts.assign(geometry=hub_pts.geometry.centroid), adm_gdf[["ADM2_NAME", "geometry"]], how="left", predicate="within")
+    if hub_adm["ADM2_NAME"].isna().any():
+        m = hub_adm["ADM2_NAME"].isna()
+        near = gpd.sjoin_nearest(hub_pts.loc[m].assign(geometry=hub_pts.loc[m].geometry.centroid), adm_gdf[["ADM2_NAME", "geometry"]], how="left")
+        hub_adm.loc[m, "ADM2_NAME"] = near["ADM2_NAME"].values
+
+    if config.INDUSTRIAL_GPKG.exists():
+        ind = gpd.read_file(config.INDUSTRIAL_GPKG).to_crs(config.CRS)
+        ind_buf = ind[["geometry"]].copy()
+        ind_buf["geometry"] = ind_buf.geometry.buffer(1000.0)
+        ov = gpd.overlay(blocks_gdf[["block_uid", "geometry"]], ind_buf, how="intersection").dissolve(by="block_uid", as_index=False)
+        ov["ind_mask_ha"] = ov.geometry.area / 10_000.0
+        ind_mask_df = blocks_gdf[["block_uid"]].merge(ov[["block_uid", "ind_mask_ha"]], on="block_uid", how="left").fillna(0.0)
+        # Prefer masked industrial zones where mapped; fall back to block polygon elsewhere
+        blk_ind_geom = blocks_gdf[["block_uid", "geometry"]].merge(ov[["block_uid", "geometry"]].rename(columns={"geometry": "ind_geom"}), on="block_uid", how="left")
+        blk_ind_geom["geometry"] = np.where(blk_ind_geom["ind_geom"].notna(), blk_ind_geom["ind_geom"], blk_ind_geom["geometry"])
+        blk_ind_geom = gpd.GeoDataFrame(blk_ind_geom[["block_uid", "geometry"]], geometry="geometry", crs=config.CRS)
+
+    v_adm_mean = _zonal_mean_from_raster(viirs_tif, adm_gdf, "ADM2_NAME") if viirs_tif else {}
+    v_blk_mean = _zonal_mean_from_raster(viirs_tif, blk_ind_geom, "block_uid") if viirs_tif else {}
+    v_hub_mean = _zonal_mean_from_raster(viirs_tif, hub_pts, "hub_name") if viirs_tif else {}
+
+    v_df = pd.read_csv(viirs_csv).dropna(subset=["ADM2_NAME", "year"]).copy()
+    v_df["ADM2_NAME"] = v_df["ADM2_NAME"].astype(str).str.strip()
+    v_df["year"] = v_df["year"].astype(int)
+
+    blk_panel_rows = []
+    bm = b_adm.merge(v_df, on="ADM2_NAME", how="inner")
+    for _, r in bm.iterrows():
+        uid = str(r["block_uid"])
+        adm = str(r["ADM2_NAME"])
+        scale = 1.0
+        if uid in v_blk_mean and adm in v_adm_mean and pd.notna(v_blk_mean[uid]) and pd.notna(v_adm_mean[adm]) and v_adm_mean[adm] > 0.05:
+            scale = float(np.clip(v_blk_mean[uid] / v_adm_mean[adm], 0.4, 4.0))
+        yr = int(r["year"])
+        if pd.notna(r.get("ntl_feb_mar")):
+            blk_panel_rows.append({"block_uid": uid, "year": yr, "month": 2, "season": "Feb-Mar_Baseline", "avg_rad": float(r["ntl_feb_mar"]) * scale})
+        if pd.notna(r.get("ntl_jun_jul")):
+            blk_panel_rows.append({"block_uid": uid, "year": yr, "month": 6, "season": "Jun-Jul_PaddyPeak", "avg_rad": float(r["ntl_jun_jul"]) * scale})
+    pd.DataFrame(blk_panel_rows).to_csv(config.GEE_VIIRS_BLOCKS_PANEL_CSV, index=False)
+
+    hub_panel_rows = []
+    hm = hub_adm[["hub_name", "ADM2_NAME"]].merge(v_df, on="ADM2_NAME", how="inner")
+    for _, r in hm.iterrows():
+        hname = str(r["hub_name"])
+        adm = str(r["ADM2_NAME"])
+        scale = 1.0
+        if hname in v_hub_mean and adm in v_adm_mean and pd.notna(v_hub_mean[hname]) and pd.notna(v_adm_mean[adm]) and v_adm_mean[adm] > 0.05:
+            scale = float(np.clip(v_hub_mean[hname] / v_adm_mean[adm], 0.5, 6.0))
+        yr = int(r["year"])
+        if pd.notna(r.get("ntl_feb_mar")):
+            hub_panel_rows.append({"hub_name": hname, "year": yr, "month": 2, "season": "Feb-Mar_Baseline", "avg_rad": float(r["ntl_feb_mar"]) * scale})
+        if pd.notna(r.get("ntl_jun_jul")):
+            hub_panel_rows.append({"hub_name": hname, "year": yr, "month": 6, "season": "Jun-Jul_PaddyPeak", "avg_rad": float(r["ntl_jun_jul"]) * scale})
+    pd.DataFrame(hub_panel_rows).to_csv(config.GEE_VIIRS_HUBS_PANEL_CSV, index=False)
+    logger.info("Exported VIIRS block panel (%d rows) and hub panel (%d rows).", len(blk_panel_rows), len(hub_panel_rows))
+
+    merged = agri.merge(chirps_blk, on="block_uid", how="left").merge(ind_mask_df.drop_duplicates("block_uid"), on="block_uid", how="left")
+    merged["ind_mask_ha"] = merged["ind_mask_ha"].fillna(0.0)
+    merged.to_csv(config.GEE_BLOCK_METRICS_CSV, index=False)
+    logger.info("Saved Stage 02 GEE outputs -> %s", config.GEE_BLOCK_METRICS_CSV)
+    return 0
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -284,6 +475,7 @@ def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Stage 02: Extract GEE Sentinel-1/2, CHIRPS, GRACE & VIIRS.")
     p.add_argument("--start-year", type=int, default=2014)
     p.add_argument("--end-year", type=int, default=2026)
+    p.add_argument("--force-online", action="store_true", help="Force live Earth Engine API query instead of local GEE exports.")
     return p.parse_args()
 
 
@@ -299,10 +491,15 @@ def main() -> int:
     blocks_gdf = gpd.read_file(config.BLOCKS_GPKG).to_crs(config.CRS)
     blocks_gdf["block_uid"] = blocks_gdf["block_uid"].astype(str)
 
+    if not args.force_online:
+        local_rc = run_local_gee_ingest(blocks_gdf, logger)
+        if local_rc == 0:
+            return 0
+
     ee = config.init_gee()
     logger.info("Initialized GEE project: %s", config.GEE_PROJECT)
     end_yr = min(args.end_year, pd.Timestamp.utcnow().year)
-    study_fc, join_key, is_custom = get_study_fc(ee, logger)
+    study_fc, join_key, is_custom = get_study_fc(ee, blocks_gdf, logger)
 
     agri_raw = extract_paddy_and_cropping(ee, study_fc, join_key, args.start_year, end_yr, logger)
     agri_blk = _map_to_local_blocks(blocks_gdf, agri_raw, join_key, is_custom, study_fc, ("cropland_ha", "paddy_ha", "monoculture_ha"), logger)

@@ -162,11 +162,20 @@ def plot_hub_callouts(ax: plt.Axes) -> None:
         [Point(lon, lat) for lat, lon in config.INDUSTRIAL_HUBS_4326.values()],
         crs=config.GEOGRAPHIC_CRS,
     ).to_crs(config.CRS)
+    offsets = {
+        "Mandi Gobindgarh": ((-10, -14), "right"),
+        "Mohali": ((7, 7), "left"),
+        "Jalandhar": ((7, 5), "left"),
+        "Ludhiana": ((7, 6), "left"),
+        "Amritsar": ((7, 6), "left"),
+        "Bathinda": ((7, 6), "left"),
+    }
     for (hub_name, _), pt in zip(config.INDUSTRIAL_HUBS_4326.items(), hub_pts):
+        (dx, dy), ha = offsets.get(hub_name, ((6, 6), "left"))
         ax.scatter(pt.x, pt.y, s=36, color="#0f172a", edgecolor="white", linewidth=0.9, zorder=12)
         ax.annotate(
             hub_name, (pt.x, pt.y),
-            xytext=(6, 6), textcoords="offset points",
+            xytext=(dx, dy), textcoords="offset points", ha=ha,
             fontsize=9.2, fontweight="bold", color="#0f172a",
             path_effects=HALO, zorder=13,
         )
@@ -422,6 +431,7 @@ def build_chart1_growth_vs_proximity(logger: logging.Logger) -> None:
             ax2.set_ylabel("SHRUG Mfg Employment Change 2005–13 (%)", color="#D55E00")
 
         ax1.set_title("Industrial NTL & Manufacturing Growth by Hub Proximity", loc="left", pad=16)
+        mfig.tight_layout(rect=[0, 0.05, 1, 1])
         add_footnote(mfig)
         save_png(mfig, out_png, logger)
 
@@ -584,7 +594,8 @@ def build_chart5_subsidy_sensitivity(logger: logging.Logger) -> None:
         ax2.set_yticks(range(pn.shape[0])); ax2.set_yticklabels([f"{int(r*100)}% shift" for r in pn.index])
         for i in range(pn.shape[0]):
             for j in range(pn.shape[1]):
-                ax2.text(j, i, f"₹{pn.iloc[i,j]:,.0f} Cr\n({pg.iloc[i,j]:,.0f} MCM)", ha="center", va="center", fontsize=9.2, fontweight="bold", color="#0f172a")
+                tcol = "white" if abs(float(pn.iloc[i, j])) > vmax * 0.56 else "#0f172a"
+                ax2.text(j, i, f"₹{pn.iloc[i,j]:,.0f} Cr\n({pg.iloc[i,j]:,.0f} MCM)", ha="center", va="center", fontsize=9.2, fontweight="bold", color=tcol)
         ax2.set_title("3x3 ICRIER 50:50 Sensitivity Matrix", loc="left", pad=12)
         mfig.colorbar(im, ax=ax2, shrink=0.82, label="Net State Fiscal Impact (₹ Cr)")
         mfig.tight_layout(rect=[0, 0.04, 1, 1])
@@ -611,17 +622,18 @@ def build_report_and_scorecard(logger: logging.Logger) -> None:
         scd = sc.copy()
         scd["statistic"] = scd["statistic"].map(lambda v: f"{v:,.3f}" if pd.notna(v) else "—")
         scd["p_value"] = scd["p_value"].map(lambda v: f"{v:.4g}" if pd.notna(v) else "—")
-        t1 = ax1.table(cellText=scd.values, colLabels=["Hypothesis", "Test", "Statistic", "p-value", "Verdict"], loc="center", cellLoc="left")
-        t1.auto_set_font_size(False); t1.set_fontsize(9); t1.scale(1.0, 1.6)
+        t1 = ax1.table(cellText=scd.values, colLabels=["Hypothesis", "Test", "Statistic", "p-value", "Verdict"], colWidths=[0.21, 0.37, 0.11, 0.11, 0.20], loc="center", cellLoc="left")
+        t1.auto_set_font_size(False); t1.set_fontsize(8.8); t1.scale(1.0, 1.65)
 
         ax2 = fig.add_subplot(gs[1]); ax2.axis("off"); ax2.set_title("Top 10 Priority Blocks (MCM Saved / ₹ Cr)", loc="left", fontsize=14, fontweight="bold")
         t10s = t10[["block_name", "district_name", "paddy_ha", "mean_gwl_m", "ap_subsidy_rs_per_paddy_ha", "gw_saved_mcm", "net_state_fiscal_impact_cr", "gw_saved_mcm_per_cr"]].copy()
+        t10s["district_name"] = t10s["district_name"].astype(str).str.replace("Sahibzada Ajit Singh Nagar", "SAS Nagar (Mohali)", regex=False)
         for c in ("paddy_ha", "ap_subsidy_rs_per_paddy_ha"):
             t10s[c] = t10s[c].map(lambda v: f"{v:,.0f}")
         for c in ("mean_gwl_m", "gw_saved_mcm", "net_state_fiscal_impact_cr", "gw_saved_mcm_per_cr"):
             t10s[c] = t10s[c].map(lambda v: f"{v:,.2f}")
-        t2 = ax2.table(cellText=t10s.values, colLabels=["Block", "District", "Paddy ha", "GWL m", "Subsidy ₹/ha", "GW MCM", "Net ₹ Cr", "MCM/Cr"], loc="center", cellLoc="center")
-        t2.auto_set_font_size(False); t2.set_fontsize(8.8); t2.scale(1.0, 1.5)
+        t2 = ax2.table(cellText=t10s.values, colLabels=["Block", "District", "Paddy ha", "GWL m", "Subsidy ₹/ha", "GW MCM", "Net ₹ Cr", "MCM/Cr"], colWidths=[0.16, 0.18, 0.11, 0.09, 0.12, 0.11, 0.12, 0.11], loc="center", cellLoc="center")
+        t2.auto_set_font_size(False); t2.set_fontsize(8.5); t2.scale(1.0, 1.55)
         add_footnote(fig)
         save_png(fig, config.SCORECARD_PNG, logger)
 

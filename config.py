@@ -139,7 +139,10 @@ SCORECARD_PNG: Path = OUTPUT_REPORT / "summary_scorecard.png"
 # Public Dataset URLs & Verified FY 2026-27 Benchmarks
 # ---------------------------------------------------------------------------
 BOUNDARY_PRIMARY_URL: str = (
-    "https://yashveeeeeeer.github.io/india-geodata/block-boundaries/Punjab.zip"
+    "https://github.com/yashveeeeeeer/india-geodata/raw/main/data/infrastructure/rural-roads/block-boundaries/Punjab.zip"
+)
+BOUNDARY_SECONDARY_URL: str = (
+    "https://github.com/datta07/INDIAN-SHAPEFILES/raw/master/STATES/PUNJAB/PUNJAB_SUBDISTRICTS.geojson"
 )
 BOUNDARY_FALLBACK_URLS: Dict[str, str] = {
     "India Geodata Portal": "https://yashveeeeeeer.github.io/india-geodata/",
@@ -163,6 +166,11 @@ CGWB_RESOURCES: Dict[str, str] = {
         "https://nwdp.nwic.gov.in/dataset/956add67-cba9-41a5-9d5c-96d73db44aef/"
         "resource/862305d4-e384-4af2-9dca-122e6db0a1c2/download/"
         "gwl_manual_quarterly_cgwb_pb_2021_2025.csv"
+    ),
+    "gwl_manual_quarterly_cgwb_pb_1991_2020.csv": (
+        "https://nwdp.nwic.gov.in/dataset/956add67-cba9-41a5-9d5c-96d73db44aef/"
+        "resource/41e431b0-082a-41f7-bf32-d7eea6a4ef1f/download/"
+        "gwl_manual_quarterly_cgwb_pb_1991_2020.csv"
     ),
     "cgwb_national_dynamic_gw_compilation_2025.pdf": (
         "https://www.jalshakti-dowr.gov.in/static/uploads/2025/11/"

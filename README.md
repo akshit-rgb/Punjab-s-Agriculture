@@ -21,7 +21,14 @@ An open-source GIS, Earth Observation, and spatial econometrics pipeline examini
 
 ### Computed Analytical Findings
 
-_Run `python run_all.py` locally (after `earthengine authenticate`) to populate `output/tables/`, `output/report/Punjab_Findings_Report.md`, and this computed summary block automatically from real satellite & CGWB data._
+| Hypothesis | Test | Statistic | p-value | Verdict |
+| :--- | :--- | ---: | ---: | :--- |
+| H1: Anthropogenic Depletion | Partial Corr (GWL vs Paddy | CHIRPS) | 0.180 | 0.03282 | Supported |
+| H2: Grid Crowding-Out | Two-Way Panel FE (Dry x AP Load) | -0.003 | 0.9139 | Mixed |
+| H3: De-industrialization | Spatial Model Beta (Subsidy -> NTL CAGR) | -0.015 | 0.3618 | Mixed |
+| H4: ICRIER 50:50 Policy | Net State Fiscal Impact (Rs Cr) @ 30%/35k | 494.564 | — | GW Saved: 2,941 MCM |
+
+- **ICRIER 50:50 Baseline (30% shift @ ₹35,000/ha in top 25% blocks):** **245,112 ha** diverted, **2,941.3 MCM** groundwater saved, **1,501.6 MU** power saved, net state fiscal impact **₹494.6 Cr**.
 
 <!-- AUTO-SUMMARY-END -->
 

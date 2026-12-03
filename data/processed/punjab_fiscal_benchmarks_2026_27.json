@@ -1,0 +1,28 @@
+{
+  "fiscal_year": "2026-27",
+  "state": "Punjab",
+  "state_code_pc11": "03",
+  "total_power_subsidy_cr": 15550.0,
+  "total_power_subsidy_pct_revenue_receipts": 12.3,
+  "ap_subsidy_cr": 7715.0,
+  "industrial_policy_incentive_cr": 500.0,
+  "fiscal_asymmetry_ap_to_industry_ratio": 15.43,
+  "unmetered_ap_mu": 16353.0,
+  "unmetered_ap_mu_range": [
+    15916.0,
+    16790.0
+  ],
+  "acos_rs_per_kwh": 6.15,
+  "industrial_tariff_small_rs_kvah": 5.82,
+  "industrial_tariff_large_rs_kvah": 5.95,
+  "open_access_css_rs_kwh": 0.86,
+  "paddy_power_share": 0.66,
+  "icrier_incentive_rs_per_ha": 35000.0,
+  "icrier_centre_state_split": 0.5,
+  "water_saved_m3_per_ha": 12000.0,
+  "sources": {
+    "budget": "PRS Legislative Research Punjab Budget Analysis 2026-27",
+    "tariff_and_acos": "PSERC / PSPCL Tariff Order FY 2026-27 (CC-10/2026)",
+    "paddy_share_and_incentive": "ICRIER PB-21 / Dr. Ashok Gulati (2026)"
+  }
+}

@@ -1,0 +1,5 @@
+hypothesis,test,statistic,p_value,verdict
+H1: Anthropogenic Depletion,Partial Corr (GWL vs Paddy | CHIRPS),0.17987053453679175,0.03282063069210221,Supported
+H2: Grid Crowding-Out,Two-Way Panel FE (Dry x AP Load),-0.0028459819229952996,0.9138564402613507,Mixed
+H3: De-industrialization,Spatial Model Beta (Subsidy -> NTL CAGR),-0.015386175057235493,0.36183650622147034,Mixed
+H4: ICRIER 50:50 Policy,Net State Fiscal Impact (Rs Cr) @ 30%/35k,494.56408945205465,,"GW Saved: 2,941 MCM"

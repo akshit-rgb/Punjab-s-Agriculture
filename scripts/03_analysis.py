@@ -523,10 +523,12 @@ def run_spatial_and_econometrics(blocks: gpd.GeoDataFrame, logger: logging.Logge
             p["dry_shock"] = -p["chirps_anom_pct"].fillna(0.0) / 100.0
             p["ap_std"] = (p["ap_power_mu"] - p["ap_power_mu"].mean()) / max(p["ap_power_mu"].std(), 1e-6)
             p["dry_x_ap"] = p["dry_shock"] * p["ap_std"]
+            p["district_cluster"] = p["district_name"].fillna("Punjab").astype(str)
             p = p.dropna(subset=["anom_yr", "dry_shock", "dry_x_ap"])
             if len(p) >= 30 and p["block_uid"].nunique() >= 5 and p["year"].nunique() >= 2:
                 p = p.set_index(["block_uid", "year"])
-                res = PanelOLS(p["anom_yr"], p[["dry_shock", "dry_x_ap"]], entity_effects=True, time_effects=True, drop_absorbed=True).fit(cov_type="clustered", clusters=p["district_name"])
+                clust = pd.Series(pd.Categorical(p["district_cluster"]).codes, index=p.index)
+                res = PanelOLS(p["anom_yr"], p[["dry_shock", "dry_x_ap"]], entity_effects=True, time_effects=True, drop_absorbed=True).fit(cov_type="clustered", clusters=clust)
                 panel_df = pd.DataFrame([{"variable": k, "beta": float(res.params[k]), "std_err": float(res.std_errors[k]), "p_value": float(res.pvalues[k]), "n_obs": int(res.nobs)} for k in res.params.index])
                 panel_df.to_csv(config.OUTPUT_TABLES / "panel_fe_summary.csv", index=False)
 
@@ -575,17 +577,33 @@ def main() -> int:
     # Merge SHRUG tubewell share & manufacturing employment growth
     if config.SHRUG_GPKG.exists():
         shrug = gpd.read_file(config.SHRUG_GPKG).to_crs(config.CRS)
-        sh_pts = shrug.copy()
-        sh_pts["geometry"] = sh_pts.geometry.centroid
-        keep = [c for c in ("tubewell_share", "canal_share", "mfg_emp_2005", "mfg_emp_2013", "mfg_emp_chg_05_13") if c in sh_pts.columns]
-        sj = gpd.sjoin(sh_pts[keep + ["geometry"]], blocks[["block_uid", "geometry"]], how="inner", predicate="within")
-        if not sj.empty:
-            agg = {c: ("mean" if "share" in c else "sum") for c in keep}
-            sblk = sj.groupby("block_uid", as_index=False).agg(agg)
-            if "mfg_emp_2005" in sblk.columns and "mfg_emp_chg_05_13" in sblk.columns:
-                sblk["mfg_emp_pct_chg_05_13"] = np.where(sblk["mfg_emp_2005"] > 0, 100.0 * sblk["mfg_emp_chg_05_13"] / sblk["mfg_emp_2005"], np.nan)
-            blocks = blocks.merge(sblk, on="block_uid", how="left")
-            logger.info("Join match rate [SHRUG]: %d / %d blocks (%.1f%%)", len(sblk), len(blocks), 100.0 * len(sblk) / max(len(blocks), 1))
+        keep = [c for c in ("tubewell_share", "canal_share", "mfg_emp_2005", "mfg_emp_2013", "mfg_emp_chg_05_13", "mfg_emp_pct_chg_05_13") if c in shrug.columns]
+        if "pc11_subdistrict_id" in blocks.columns and "pc11_subdistrict_id" in shrug.columns:
+            blocks["pc11_subdistrict_id"] = blocks["pc11_subdistrict_id"].astype(str).str.strip().str.replace(r"\.0$", "", regex=True).str.zfill(5)
+            shrug["pc11_subdistrict_id"] = shrug["pc11_subdistrict_id"].astype(str).str.strip().str.replace(r"\.0$", "", regex=True).str.zfill(5)
+            blocks = blocks.merge(shrug[["pc11_subdistrict_id"] + keep].drop_duplicates("pc11_subdistrict_id"), on="pc11_subdistrict_id", how="left")
+            miss_sh = blocks["tubewell_share"].isna() if "tubewell_share" in blocks.columns else pd.Series(False, index=blocks.index)
+            if miss_sh.any():
+                b_cent = blocks.loc[miss_sh, ["block_uid", "geometry"]].copy()
+                b_cent["geometry"] = b_cent.geometry.centroid
+                near = gpd.sjoin_nearest(b_cent, shrug[shrug["tubewell_share"].notna()][keep + ["geometry"]], how="left").drop_duplicates("block_uid")
+                for kc in keep:
+                    if kc in near.columns:
+                        blocks.loc[miss_sh, kc] = blocks.loc[miss_sh, "block_uid"].map(near.set_index("block_uid")[kc]).values
+            m_sh = blocks["tubewell_share"].notna().sum() if "tubewell_share" in blocks.columns else 0
+            logger.info("Join match rate [SHRUG by pc11_subdistrict_id + nearest]: %d / %d blocks (%.1f%%)", m_sh, len(blocks), 100.0 * m_sh / max(len(blocks), 1))
+        else:
+            b_cent = blocks[["block_uid", "geometry"]].copy()
+            b_cent["geometry"] = b_cent.geometry.centroid
+            sj = gpd.sjoin(b_cent, shrug[keep + ["geometry"]], how="left", predicate="within")
+            miss = sj[keep[0]].isna() if keep else pd.Series(False, index=sj.index)
+            if miss.any():
+                near = gpd.sjoin_nearest(b_cent[miss], shrug[keep + ["geometry"]], how="left")
+                sj.loc[miss, keep] = near[keep].values
+            sj = sj.drop_duplicates("block_uid")[["block_uid"] + keep]
+            blocks = blocks.merge(sj, on="block_uid", how="left")
+            m_sh = blocks[keep[0]].notna().sum() if keep else 0
+            logger.info("Join match rate [SHRUG spatial]: %d / %d blocks (%.1f%%)", m_sh, len(blocks), 100.0 * m_sh / max(len(blocks), 1))
     blocks = blocks.drop(columns=["_uid_norm"], errors="ignore")
 
     blocks["tubewell_share"] = blocks["tubewell_share"].fillna(0.72).clip(0.0, 1.0) if "tubewell_share" in blocks.columns else 0.72
