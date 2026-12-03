@@ -1,12 +1,12 @@
-\begin{tabular}{llrrrrrr}
+\begin{tabular}{lllrrrrrrrrrrrrrrrrrrrl}
 \toprule
-outcome & model & n_obs & r2_or_pr2 & aic & log_lik & lm_lag_p & lm_error_p \\
+spec & outcome & model & n_obs & df_resid & r2_or_pr2 & adj_r2 & aic & log_lik & max_vif & bp_stat & bp_p & jb_stat & jb_p & moran_res_I & moran_res_p & lm_lag_p & lm_error_p & rlm_lag_stat & rlm_lag_p & rlm_error_stat & rlm_error_p & preferred_spec \\
 \midrule
-Y1_Industrial_NTL_CAGR & OLS & 141 & 0.4866 & 425.5637 & -201.7818 & 0.0000 & 0.0000 \\
-Y1_Industrial_NTL_CAGR & SLM & 141 & 0.7758 & 336.5206 & -156.2603 & NaN & NaN \\
-Y1_Industrial_NTL_CAGR & SEM & 141 & 0.1607 & 329.1830 & -153.5915 & NaN & NaN \\
-Y2_JunJul_Radiance_Dip & OLS & 141 & 0.8603 & -80.1093 & 51.0546 & 0.0000 & 0.0000 \\
-Y2_JunJul_Radiance_Dip & SLM & 141 & 0.8779 & -95.2033 & 59.6017 & NaN & NaN \\
-Y2_JunJul_Radiance_Dip & SEM & 141 & 0.8484 & -121.8592 & 71.9296 & NaN & NaN \\
+Full & Y1_Industrial_NTL_CAGR & OLS & 141 & 130 & 0.4866 & 0.4471 & 425.5637 & -201.7818 & 19.8030 & 10.1276 & 0.4294 & 8.9737 & 0.0113 & 0.3979 & 0.0000 & 0.0000 & 0.0000 & 40.4787 & 0.0000 & 4.3503 & 0.0370 & SLM \\
+Full & Y1_Industrial_NTL_CAGR & SLM & 141 & 129 & 0.7758 & NaN & 336.5206 & -156.2603 & 19.8030 & NaN & NaN & NaN & NaN & NaN & NaN & NaN & NaN & NaN & NaN & NaN & NaN & SLM \\
+Full & Y1_Industrial_NTL_CAGR & SEM & 141 & 129 & 0.1607 & NaN & 329.1830 & -153.5915 & 19.8030 & NaN & NaN & NaN & NaN & NaN & NaN & NaN & NaN & NaN & NaN & NaN & NaN & SLM \\
+Full & Y2_JunJul_Radiance_Dip & OLS & 141 & 130 & 0.8603 & 0.8495 & -80.1093 & 51.0546 & 19.8030 & 282.0705 & 0.0000 & 349.9563 & 0.0000 & 0.3560 & 0.0000 & 0.0000 & 0.0000 & 1.3761 & 0.2408 & 21.6694 & 0.0000 & SEM \\
+Full & Y2_JunJul_Radiance_Dip & SLM & 141 & 129 & 0.8779 & NaN & -95.2033 & 59.6017 & 19.8030 & NaN & NaN & NaN & NaN & NaN & NaN & NaN & NaN & NaN & NaN & NaN & NaN & SEM \\
+Full & Y2_JunJul_Radiance_Dip & SEM & 141 & 129 & 0.8484 & NaN & -121.8592 & 71.9296 & 19.8030 & NaN & NaN & NaN & NaN & NaN & NaN & NaN & NaN & NaN & NaN & NaN & NaN & SEM \\
 \bottomrule
 \end{tabular}

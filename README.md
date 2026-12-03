@@ -21,12 +21,12 @@ An open-source GIS, Earth Observation, and spatial econometrics pipeline examini
 
 ### Computed Analytical Findings
 
-| Hypothesis | Test | Statistic | p-value | Verdict |
-| :--- | :--- | ---: | ---: | :--- |
-| H1: Anthropogenic Depletion | Partial Corr (GWL vs Paddy | CHIRPS) | 0.180 | 0.03282 | Supported |
-| H2: Grid Crowding-Out | Two-Way Panel FE (Dry x AP Load) | -0.003 | 0.9139 | Mixed |
-| H3: De-industrialization | Spatial Model Beta (Subsidy -> NTL CAGR) | -0.015 | 0.3618 | Mixed |
-| H4: ICRIER 50:50 Policy | Net State Fiscal Impact (Rs Cr) @ 30%/35k | 494.564 | — | GW Saved: 2,941 MCM |
+| Hypothesis | Test | N | Statistic | 95% CI / Range | Exact p-value | Honest Verdict |
+| :--- | :--- | ---: | ---: | :--- | ---: | :--- |
+| H1: Anthropogenic Depletion | Partial Corr (GWL vs Paddy \| CHIRPS) | 141 | 0.1799 | [0.014, 0.336] | 0.0328 ** | Supported |
+| H2: Seasonal Grid Crowding-Out | Two-Way Panel FE (Dry x AP Load) | 1833 | -0.0028 | [-0.054, 0.049] | 0.9139 | Partially Supported |
+| H3: Structural De-industrialization | SLM Low-VIF Beta (AP Subsidy -> NTL CAGR) | 141 | 0.0189 | [0.008, 0.030] | 0.0005 *** | Not Supported |
+| H4: Fiscal Repurposing Viability | ICRIER 50:50 Net State Gain (Rs Cr @ 30%/35k) | 36 | 494.5641 | [288.857, 822.827] | Deterministic | Supported |
 
 - **ICRIER 50:50 Baseline (30% shift @ ₹35,000/ha in top 25% blocks):** **245,112 ha** diverted, **2,941.3 MCM** groundwater saved, **1,501.6 MU** power saved, net state fiscal impact **₹494.6 Cr**.
 
@@ -36,7 +36,8 @@ An open-source GIS, Earth Observation, and spatial econometrics pipeline examini
 
 ## Maps & Charts Previews (300 DPI PNGs)
 
-- Full Findings Report: [output/report/Punjab_Findings_Report.md](output/report/Punjab_Findings_Report.md)
+- Full Research Study: [output/report/Punjab_Full_Research_Study.md](output/report/Punjab_Full_Research_Study.md) ([LaTeX Source](output/report/Punjab_Full_Research_Study.tex))
+- Findings Summary & Master Audit: [output/report/Punjab_Findings_Report.md](output/report/Punjab_Findings_Report.md) | [statistical_audit_full.csv](output/tables/statistical_audit_full.csv) | [table_econometrics_pub.tex](output/tables/table_econometrics_pub.tex)
 
 ### Maps (`output/maps/`)
 ![Paddy vs Groundwater Stress](output/maps/map_01_paddy_groundwater_stress.png)
@@ -52,6 +53,7 @@ An open-source GIS, Earth Observation, and spatial econometrics pipeline examini
 ![Moran Scatter and Regression Forest](output/charts/chart_04_moran_and_regression_forest.png)
 ![Subsidy Asymmetry and Sensitivity](output/charts/chart_05_subsidy_asymmetry_and_sensitivity.png)
 ![Summary Scorecard](output/report/summary_scorecard.png)
+![Statistical Summary Card](output/report/Statistical_Summary_Card.png)
 
 ---
 

@@ -1,0 +1,102 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{booktabs,amsmath,amssymb,graphicx,hyperref,longtable}
+\title{Power Subsidies, Aquifer Depletion, and Peri-Urban Industrial Growth in Punjab (2014--2026): A Block-Level Spatial Econometric Study}
+\author{Automated Open-Source GIS \& Econometrics Pipeline (EPSG:32643)}
+\date{\today}
+\begin{document}
+\maketitle
+\begin{abstract}
+\noindent\textbf{Background:} Punjab's FY 2026-27 budget earmarks Rs.~15,550 Cr for power subsidies (12.3\% of revenue receipts), including Rs.~7,715 Cr for unmetered agricultural pumping (16,353 MU) versus Rs.~500 Cr in industrial policy incentives (15.43$\times$ asymmetry). \textbf{Methods:} We fuse 30\,m Sentinel-1/2 paddy classification (3,731,687\,ha across 141 blocks), CHIRPS rainfall, GRACE water storage ($n=106$), 1,687 CGWB stations, SHRUG v2.2, and OSM industrial/grid corridors in EPSG:32643 using Mann-Kendall trends, BH-FDR tests, bivariate LISA, SLM/SEM spatial regressions, Two-Way Panel FE ($N=1833$), and an ICRIER 50:50 fiscal simulation. \textbf{Findings:} Groundwater fell monotonically (CGWB $\tau=0.9402$, $+0.5374$\,m/yr, $p<0.0001$; GRACE $\tau=-0.6579$, $p<0.0001$) despite stationary CHIRPS rainfall ($p=0.3601$), with paddy share predicting block depth ($r=0.1799$, $p=0.0328$; H1 Supported). Seasonal Jun--Jul industrial VIIRS dips occur across all 141 blocks ($p<0.0001$) and worsen in dry years (Panel FE $\beta=-0.1960$, $p=0.0035$), though the Dry$\times$AP interaction is null ($p=0.9139$; H2 Partially Supported). After resolving mechanical collinearity (Max VIF $19.80\to 1.98$), RLM-Lag-selected Low-VIF SLM finds no negative growth effect ($\beta=+0.0189$, $p=0.0005$; H3 Not Supported), reflecting co-location of wealthy agrarian and industrial corridors (Moran $I=0.4962$, $p=0.0010$). Targeting 30\% diversion across 36 top-quartile blocks saves 2,941.3\,MCM groundwater and yields +Rs.~494.56\,Cr net state surplus (H4 Supported).
+\end{abstract}
+
+\section{Introduction and Institutional Context}
+Unmetered agricultural electricity dominates Punjab's fiscal and power-sector balance sheet. In FY 2026-27, PSPCL's ACOS stands at Rs.~6.15/kWh while industrial tariffs range from Rs.~5.82 to Rs.~5.95/kVAh plus Rs.~0.86/kWh open-access cross-subsidy surcharge (PSERC CC-10/2026; PRS Punjab Budget Analysis 2026--27).
+
+\section{Data and Methodology}
+Block AP power and subsidy shares are disaggregated via physical pumping work:
+\begin{equation}
+W_i = \text{PaddyHa}_i \times \text{TubewellShare}_i \times \overline{\text{GWL}}_i, \qquad S_i = S_{\text{tot}} \cdot \frac{W_i}{\sum_j W_j}.
+\end{equation}
+Spatial cross-sections compare OLS, SLM, and SEM under Queen contiguity weights across Full (Max VIF = 19.80) and orthogonal Low-VIF (Max VIF = 1.98) specifications:
+\begin{equation}
+Y_i = \rho W Y_i + X_i\beta + \varepsilon_i \quad (\text{SLM}), \qquad Y_i = X_i\beta + u_i,\; u_i = \lambda W u_i + \varepsilon_i \quad (\text{SEM}),
+\end{equation}
+alongside Two-Way Panel Fixed Effects ($N=1833$) with district-clustered standard errors:
+\begin{equation}
+\Delta \text{VIIRS}_{it} = \gamma_1 \text{DryShock}_{it} + \gamma_2 (\text{DryShock}_{it} \times \widetilde{\text{AP}}_i) + \alpha_i + \tau_t + \eta_{it}.
+\end{equation}
+
+\section{Empirical Results}
+\begin{table}[htbp]
+\centering
+\caption{Hypothesis Audit Scorecard (H1--H4)}
+\footnotesize
+\begin{tabular}{llrrrrl}
+\toprule
+Hypothesis & Test & $N$ & Estimate & 95\% CI & Exact $p$ & Verdict \\
+\midrule
+H1: Anthropogenic Depletion & Partial Corr (GWL vs Paddy $|$ CHIRPS) & 141 & 0.1799 & [0.0144, 0.3358] & 0.0328$^{**}$ & Supported \\
+H2: Seasonal Grid Crowding-Out & Two-Way Panel FE (Dry $\times$ AP) & 1833 & -0.0028 & [-0.0544, 0.0487] & 0.9139 & Partially Supported \\
+H3: Structural De-industrialization & SLM Low-VIF Beta (AP $\to$ CAGR) & 141 & +0.0189 & [0.0083, 0.0296] & 0.0005$^{***}$ & Not Supported \\
+H4: Fiscal Repurposing Viability & ICRIER 50:50 Net State Gain & 36 & +494.56 & [288.86, 822.83] & Deterministic & Supported \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Cross-Sectional OLS, Spatial Lag (SLM), and Spatial Error (SEM) Estimates of Industrial Nightlight Growth ($Y_1$) and Peak Paddy-Season Dip ($Y_2$)}
+\label{tab:econometrics_pub}
+\scriptsize
+\begin{tabular}{lccccccc}
+\toprule
+ & Y1 OLS (Full) & Y1 SLM (Full) & Y1 SLM (Low-VIF) & Y1 SEM (Full) & Y2 OLS (Full) & Y2 SEM (Full) & Y2 SEM (Low-VIF) \\
+\midrule
+AP Subsidy Intensity (Rs.~1,000/ha) & -0.0013 [-0.013] & -0.0154 [-0.164] & 0.0189$^{***}$ [0.202] & -0.0408$^{*}$ [-0.434] & -0.0084$^{*}$ [-0.280] & -0.0014 [-0.047] & 0.0007 [0.023] \\
+ & (0.0263; p=0.9616) & (0.0169; p=0.3618) & (0.0054; p=0.0005) & (0.0230; p=0.0759) & (0.0044; p=0.0570) & (0.0047; p=0.7633) & (0.0015; p=0.6440) \\
+Paddy Share of Cropland (\%) & -0.0530$^{*}$ [-0.134] & -0.0229 [-0.058] & -0.0249 [-0.063] & -0.0355 [-0.090] & -0.0013 [-0.010] & -0.0017 [-0.013] & -0.0014 [-0.011] \\
+ & (0.0303; p=0.0830) & (0.0196; p=0.2425) & (0.0197; p=0.2068) & (0.0290; p=0.2200) & (0.0050; p=0.8041) & (0.0057; p=0.7717) & (0.0056; p=0.8043) \\
+Mean Water Table Depth (m bgl) & 0.1161$^{***}$ [0.596] & 0.0563$^{**}$ [0.289] & -- & 0.0701$^{*}$ [0.360] & 0.0184$^{***}$ [0.295] & 0.0044 [0.070] & -- \\
+ & (0.0409; p=0.0053) & (0.0267; p=0.0349) &  & (0.0405; p=0.0840) & (0.0068; p=0.0079) & (0.0079; p=0.5809) &  \\
+Tubewell Irrigation Share & 1.9490$^{**}$ [0.396] & 1.0015$^{*}$ [0.203] & -- & 2.3357$^{***}$ [0.474] & 0.1047 [0.067] & 0.0213 [0.014] & -- \\
+ & (0.8614; p=0.0253) & (0.5614; p=0.0744) &  & (0.7550; p=0.0020) & (0.1434; p=0.4665) & (0.1496; p=0.8870) &  \\
+log Dist. to NH-44 / Rail (km) & 0.2185$^{*}$ [0.112] & 0.0874 [0.045] & 0.0578 [0.030] & 0.0373 [0.019] & 0.0174 [0.028] & 0.0180 [0.029] & 0.0171 [0.027] \\
+ & (0.1318; p=0.0996) & (0.0844; p=0.3003) & (0.0844; p=0.4938) & (0.0787; p=0.6357) & (0.0219; p=0.4290) & (0.0172; p=0.2954) & (0.0171; p=0.3167) \\
+log Dist. to Substation (km) & -0.0568 [-0.025] & -0.0671 [-0.029] & -0.0587 [-0.026] & -0.0374 [-0.016] & 0.0078 [0.011] & 0.0017 [0.002] & 0.0036 [0.005] \\
+ & (0.1589; p=0.7215) & (0.1018; p=0.5095) & (0.1027; p=0.5678) & (0.0905; p=0.6795) & (0.0265; p=0.7680) & (0.0198; p=0.9329) & (0.0195; p=0.8542) \\
+log Dist. to Industrial Hub (km) & 0.0832 [0.039] & 0.0102 [0.005] & 0.0353 [0.017] & -0.0729 [-0.034] & -0.0630$^{**}$ [-0.093] & 0.0025 [0.004] & 0.0045 [0.007] \\
+ & (0.1788; p=0.6427) & (0.1145; p=0.9291) & (0.1138; p=0.7566) & (0.1863; p=0.6955) & (0.0298; p=0.0361) & (0.0355; p=0.9441) & (0.0357; p=0.8992) \\
+Southwestern Belt Dummy & 1.6157$^{***}$ [0.462] & 0.5748$^{**}$ [0.164] & 0.3536$^{*}$ [0.101] & -0.4212 [-0.121] & 0.2107$^{***}$ [0.189] & 0.1444$^{**}$ [0.130] & 0.1421$^{**}$ [0.127] \\
+ & (0.3690; p=$<$0.0001) & (0.2373; p=0.0154) & (0.2005; p=0.0778) & (0.3644; p=0.2476) & (0.0614; p=0.0008) & (0.0680; p=0.0337) & (0.0648; p=0.0283) \\
+Kandi Belt Dummy & 0.9797$^{***}$ [0.310] & 0.4123$^{**}$ [0.131] & 0.3598$^{**}$ [0.114] & 0.9594$^{***}$ [0.304] & 0.0699 [0.069] & -0.0280 [-0.028] & -0.0324 [-0.032] \\
+ & (0.2839; p=0.0008) & (0.1848; p=0.0257) & (0.1775; p=0.0427) & (0.2977; p=0.0013) & (0.0473; p=0.1416) & (0.0551; p=0.6111) & (0.0553; p=0.5584) \\
+2014 Baseline VIIRS Radiance & -0.0674 [-0.085] & -0.0421 [-0.053] & -0.0368 [-0.047] & -0.0409 [-0.052] & -0.2384$^{***}$ [-0.946] & -0.2277$^{***}$ [-0.904] & -0.2268$^{***}$ [-0.901] \\
+ & (0.0651; p=0.3022) & (0.0417; p=0.3133) & (0.0418; p=0.3788) & (0.0397; p=0.3030) & (0.0108; p=$<$0.0001) & (0.0087; p=$<$0.0001) & (0.0086; p=$<$0.0001) \\
+Spatial Lag ($\rho$) & -- & 0.7556$^{***}$ & 0.7712$^{***}$ & -- & -- & -- & -- \\
+ &  & (0.0546; p=$<$0.0001) & (0.0531; p=$<$0.0001) &  &  &  &  \\
+Spatial Error ($\lambda$) & -- & -- & -- & 0.8770$^{***}$ & -- & 0.6688$^{***}$ & 0.6802$^{***}$ \\
+ &  &  &  & (0.0379; p=$<$0.0001) &  & (0.0721; p=$<$0.0001) & (0.0705; p=$<$0.0001) \\
+Constant & 7.0653$^{**}$ & 2.2978 & 3.1399 & 7.7371$^{**}$ & 0.0831 & 0.0265 & 0.0253 \\
+ & (3.1091; p=0.0247) & (2.0447; p=0.2611) & (1.9910; p=0.1148) & (3.0644; p=0.0116) & (0.5175; p=0.8727) & (0.5974; p=0.9646) & (0.5667; p=0.9644) \\
+\midrule
+Observations ($N$) & 141 & 141 & 141 & 141 & 141 & 141 & 141 \\
+$R^2$ / Pseudo-$R^2$ & 0.487 & 0.776 & 0.771 & 0.161 & 0.860 & 0.848 & 0.845 \\
+AIC & 425.564 & 336.521 & 337.222 & 329.183 & -80.109 & -121.859 & -125.507 \\
+Log-Likelihood & -201.782 & -156.260 & -158.611 & -153.592 & 51.055 & 71.930 & 71.754 \\
+Max VIF & 19.803 & 19.803 & 1.983 & 19.803 & 19.803 & 19.803 & 1.983 \\
+OLS Residual Moran's $I$ $p$ & $<$0.0001 & $<$0.0001 & $<$0.0001 & $<$0.0001 & $<$0.0001 & $<$0.0001 & $<$0.0001 \\
+Breusch-Pagan $p$ & 0.4294 & 0.4294 & 0.2030 & 0.4294 & $<$0.0001 & $<$0.0001 & $<$0.0001 \\
+Jarque-Bera $p$ & 0.0113 & 0.0113 & 0.0204 & 0.0113 & $<$0.0001 & $<$0.0001 & $<$0.0001 \\
+Robust LM-Lag $p$ & $<$0.0001 & $<$0.0001 & $<$0.0001 & $<$0.0001 & 0.2408 & 0.2408 & 0.4138 \\
+Robust LM-Error $p$ & 0.0370 & 0.0370 & 0.0286 & 0.0370 & $<$0.0001 & $<$0.0001 & $<$0.0001 \\
+\bottomrule
+\end{tabular}
+\begin{minipage}{0.96\linewidth}\vspace{4pt}\footnotesize \textit{Notes:} Brackets show standardized beta coefficients ($\beta_{\text{std}}$); parentheses report standard errors and exact $p$-values. Significance: $^{***}p<0.01$, $^{**}p<0.05$, $^{*}p<0.10$. Low-VIF omits collinear groundwater depth and tubewell share ($\text{Max VIF}<2.0$). OLS residual Moran, Breusch-Pagan, Jarque-Bera, and Robust LM diagnostics correspond to each specification's OLS baseline.\end{minipage}
+\end{table}
+
+\section{Policy Simulation, Robustness, and Limitations}
+A 30\% shift across 36 top-quartile blocks (245,112\,ha) at Rs.~35,000/ha (Rs.~428.95\,Cr state cost) saves 2,941.3\,MCM groundwater and Rs.~923.51\,Cr power subsidy (+Rs.~494.56\,Cr net surplus). Three caveats govern interpretation: (1) block AP disaggregation generates mechanical collinearity with water depth and tubewell share ($\text{VIF}=19.80$), resolved via Low-VIF checks ($\text{VIF}=1.98$); (2) SHRUG economic censuses end in 2013 (`Moran $I=0.0572$, $p=0.2020$) prior to 2014--2026 VIIRS nightlights; and (3) cross-sectional agglomeration endogeneity precludes causal inference on H3.
+\end{document}

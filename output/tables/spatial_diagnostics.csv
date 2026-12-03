@@ -1,7 +1,7 @@
-pair,x_var,y_var,weights,n_obs,moran_I,p_sim,n_HH,n_HL,n_LH,n_LL
-a,ap_subsidy_rs_per_paddy_ha,viirs_ntl_cagr_pct,Queen,141,0.4961958488177112,0.001,25,0,5,27
-a,ap_subsidy_rs_per_paddy_ha,viirs_ntl_cagr_pct,KNN6,141,0.48480401892564434,0.001,30,1,3,34
-b,ap_power_mu,viirs_junjul_anom,Queen,141,-0.04250638967079019,0.275,1,6,12,8
-b,ap_power_mu,viirs_junjul_anom,KNN6,141,-0.08181938165960587,0.119,1,4,14,8
-c,mean_gwl_m,mfg_emp_chg_05_13,Queen,141,0.05718682180781323,0.231,7,9,7,10
-c,mean_gwl_m,mfg_emp_chg_05_13,KNN6,141,0.04597627294512417,0.256,8,12,9,15
+pair,x_var,y_var,weights,n_obs,moran_I,p_sim,stars,n_HH,n_HL,n_LH,n_LL,n_sig_raw05,n_sig_fdr05,n_HH_fdr05,n_LL_fdr05,bh_fdr_q_global
+a,ap_subsidy_rs_per_paddy_ha,viirs_ntl_cagr_pct,Queen,141,0.4961958488177112,0.001,***,25,0,4,29,58,26,12,11,0.003
+a,ap_subsidy_rs_per_paddy_ha,viirs_ntl_cagr_pct,KNN6,141,0.48480401892564434,0.001,***,30,1,3,32,66,48,19,26,0.003
+b,ap_power_mu,viirs_junjul_anom,Queen,141,-0.04250638967079019,0.261,ns,1,7,12,8,28,0,0,0,0.261
+b,ap_power_mu,viirs_junjul_anom,KNN6,141,-0.08181938165960587,0.118,ns,1,3,11,7,22,0,0,0,0.236
+c,mean_gwl_m,mfg_emp_chg_05_13,Queen,141,0.05718682180781323,0.219,ns,7,9,6,8,30,10,3,2,0.261
+c,mean_gwl_m,mfg_emp_chg_05_13,KNN6,141,0.04597627294512417,0.251,ns,7,13,9,14,43,20,4,4,0.261

@@ -1,23 +1,23 @@
 # Punjab Paddy-Subsidy, Groundwater Depletion & Industrial Stagnation Report (2014–2026)
 
 ## 1. Hypotheses Scorecard
-| hypothesis | test | statistic | p_value | verdict |
-| --- | --- | --- | --- | --- |
-| H1: Anthropogenic Depletion | Partial Corr (GWL vs Paddy | CHIRPS) | 0.1799 | 0.03282 | Supported |
-| H2: Grid Crowding-Out | Two-Way Panel FE (Dry x AP Load) | -0.002846 | 0.9139 | Mixed |
-| H3: De-industrialization | Spatial Model Beta (Subsidy -> NTL CAGR) | -0.01539 | 0.3618 | Mixed |
-| H4: ICRIER 50:50 Policy | Net State Fiscal Impact (Rs Cr) @ 30%/35k | 494.6 | — | GW Saved: 2,941 MCM |
+| hypothesis | test | n_obs | df | statistic | std_err | ci95_low | ci95_high | p_value | p_formatted | stars | verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| H1: Anthropogenic Depletion | Partial Corr (GWL vs Paddy | CHIRPS) | 141 | 138 | 0.1799 | — | 0.01439 | 0.3358 | 0.03282 | 0.0328 | ** | Supported |
+| H2: Seasonal Grid Crowding-Out | Two-Way Panel FE (Dry x AP Load) | 1833 | 1,678 | -0.002846 | 0.0263 | -0.0544 | 0.04871 | 0.9139 | 0.9139 | ns | Partially Supported |
+| H3: Structural De-industrialization | SLM Low-VIF Beta (AP Subsidy -> NTL CAGR) | 141 | 131 | 0.01894 | 0.005429 | 0.008303 | 0.02959 | 0.0004843 | 0.0005 | *** | Not Supported |
+| H4: Fiscal Repurposing Viability | ICRIER 50:50 Net State Gain (Rs Cr @ 30%/35k) | 36 | — | 494.6 | — | 288.9 | 822.8 | — | Deterministic | nan | Supported |
 
 ## 2. Agro-Climatic Zonal & Mann-Kendall Trends
-| series | n | trend | tau | p_value | sens_slope |
-| --- | --- | --- | --- | --- | --- |
-| CGWB_Mean_GWL_m | 30 | increasing | 0.9402 | 3.36e-13 | 0.5374 |
-| CHIRPS_Monsoon_Anomaly_pct | 13 | no trend | 0.2051 | 0.3601 | 1.099 |
-| GRACE_LWE_Thickness_cm | 106 | decreasing | -0.6579 | 0 | -0.4067 |
-| VIIRS_FebMar_Baseline | 13 | increasing | 0.8205 | 0.0001213 | 0.9153 |
-| VIIRS_JunJul_Peak | 13 | increasing | 0.8718 | 4.359e-05 | 1.01 |
-| PartialCorr_mean_gwl_m_vs_paddy_share_ctrl_CHIRPS | 141 | positive | 0.1799 | 0.03282 | — |
-| PartialCorr_depletion_slope_m_yr_vs_paddy_share_ctrl_CHIRPS | 141 | positive | 0.02821 | 0.7398 | — |
+| series | n | trend | tau | p_value | sens_slope | df | ci95_low | ci95_high | bh_fdr_q | stars |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| CGWB_Mean_GWL_m | 30 | increasing | 0.9402 | 3.36e-13 | 0.5374 | — | — | — | 1.176e-12 | *** |
+| CHIRPS_Monsoon_Anomaly_pct | 13 | no trend | 0.2051 | 0.3601 | 1.099 | — | — | — | 0.4201 | ns |
+| GRACE_LWE_Thickness_cm | 106 | decreasing | -0.6579 | 0 | -0.4067 | — | — | — | 0 | *** |
+| VIIRS_FebMar_Baseline | 13 | increasing | 0.8205 | 0.0001213 | 0.9153 | — | — | — | 0.0002122 | *** |
+| VIIRS_JunJul_Peak | 13 | increasing | 0.8718 | 4.359e-05 | 1.01 | — | — | — | 0.0001017 | *** |
+| PartialCorr_mean_gwl_m_vs_paddy_share_ctrl_CHIRPS | 141 | positive | 0.1799 | 0.03282 | — | 138 | 0.01439 | 0.3358 | 0.04595 | ** |
+| PartialCorr_depletion_slope_m_yr_vs_paddy_share_ctrl_CHIRPS | 141 | positive | 0.02821 | 0.7398 | — | 138 | -0.1383 | 0.1932 | 0.7398 | ns |
 
 ## 3. Industrial Hub Multi-Buffer Diagnostics (0–2, 2–5, 5–10 km)
 | hub_name | ring | ring_area_km2 | paddy_share_pct | mean_gwl_m | ap_subsidy_rs_per_paddy_ha | substation_count | substation_density_per_100km2 | viirs_junjul_anom | viirs_ntl_cagr_pct |
@@ -42,23 +42,29 @@
 | Bathinda | 5-10 km | 235.2 | 94.25 | 11.32 | 3,493 | 0 | 0 | -0.7329 | 6.101 |
 
 ## 4. Spatial Autocorrelation & Econometric Models
-| pair | x_var | y_var | weights | n_obs | moran_I | p_sim | n_HH | n_HL | n_LH | n_LL |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | ap_subsidy_rs_per_paddy_ha | viirs_ntl_cagr_pct | Queen | 141 | 0.4962 | 0.001 | 25 | 0 | 5 | 27 |
-| a | ap_subsidy_rs_per_paddy_ha | viirs_ntl_cagr_pct | KNN6 | 141 | 0.4848 | 0.001 | 30 | 1 | 3 | 34 |
-| b | ap_power_mu | viirs_junjul_anom | Queen | 141 | -0.04251 | 0.275 | 1 | 6 | 12 | 8 |
-| b | ap_power_mu | viirs_junjul_anom | KNN6 | 141 | -0.08182 | 0.119 | 1 | 4 | 14 | 8 |
-| c | mean_gwl_m | mfg_emp_chg_05_13 | Queen | 141 | 0.05719 | 0.231 | 7 | 9 | 7 | 10 |
-| c | mean_gwl_m | mfg_emp_chg_05_13 | KNN6 | 141 | 0.04598 | 0.256 | 8 | 12 | 9 | 15 |
+| pair | x_var | y_var | weights | n_obs | moran_I | p_sim | stars | n_HH | n_HL | n_LH | n_LL | n_sig_raw05 | n_sig_fdr05 | n_HH_fdr05 | n_LL_fdr05 | bh_fdr_q_global |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | ap_subsidy_rs_per_paddy_ha | viirs_ntl_cagr_pct | Queen | 141 | 0.4962 | 0.001 | *** | 25 | 0 | 4 | 29 | 58 | 26 | 12 | 11 | 0.003 |
+| a | ap_subsidy_rs_per_paddy_ha | viirs_ntl_cagr_pct | KNN6 | 141 | 0.4848 | 0.001 | *** | 30 | 1 | 3 | 32 | 66 | 48 | 19 | 26 | 0.003 |
+| b | ap_power_mu | viirs_junjul_anom | Queen | 141 | -0.04251 | 0.261 | ns | 1 | 7 | 12 | 8 | 28 | 0 | 0 | 0 | 0.261 |
+| b | ap_power_mu | viirs_junjul_anom | KNN6 | 141 | -0.08182 | 0.118 | ns | 1 | 3 | 11 | 7 | 22 | 0 | 0 | 0 | 0.236 |
+| c | mean_gwl_m | mfg_emp_chg_05_13 | Queen | 141 | 0.05719 | 0.219 | ns | 7 | 9 | 6 | 8 | 30 | 10 | 3 | 2 | 0.261 |
+| c | mean_gwl_m | mfg_emp_chg_05_13 | KNN6 | 141 | 0.04598 | 0.251 | ns | 7 | 13 | 9 | 14 | 43 | 20 | 4 | 4 | 0.261 |
 
-| outcome | model | n_obs | r2_or_pr2 | aic | log_lik | lm_lag_p | lm_error_p |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Y1_Industrial_NTL_CAGR | OLS | 141 | 0.4866 | 425.6 | -201.8 | 3.097e-20 | 2.838e-12 |
-| Y1_Industrial_NTL_CAGR | SLM | 141 | 0.7758 | 336.5 | -156.3 | — | — |
-| Y1_Industrial_NTL_CAGR | SEM | 141 | 0.1607 | 329.2 | -153.6 | — | — |
-| Y2_JunJul_Radiance_Dip | OLS | 141 | 0.8603 | -80.11 | 51.05 | 1.482e-05 | 4.124e-10 |
-| Y2_JunJul_Radiance_Dip | SLM | 141 | 0.8779 | -95.2 | 59.6 | — | — |
-| Y2_JunJul_Radiance_Dip | SEM | 141 | 0.8484 | -121.9 | 71.93 | — | — |
+| spec | outcome | model | n_obs | df_resid | r2_or_pr2 | adj_r2 | aic | log_lik | max_vif | bp_stat | bp_p | jb_stat | jb_p | moran_res_I | moran_res_p | lm_lag_p | lm_error_p | rlm_lag_stat | rlm_lag_p | rlm_error_stat | rlm_error_p | preferred_spec |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Full | Y1_Industrial_NTL_CAGR | OLS | 141 | 130 | 0.4866 | 0.4471 | 425.6 | -201.8 | 19.8 | 10.13 | 0.4294 | 8.974 | 0.01126 | 0.3979 | 1.536e-16 | 3.097e-20 | 2.838e-12 | 40.48 | 1.988e-10 | 4.35 | 0.037 | SLM |
+| Full | Y1_Industrial_NTL_CAGR | SLM | 141 | 129 | 0.7758 | — | 336.5 | -156.3 | 19.8 | — | — | — | — | — | — | — | — | — | — | — | — | SLM |
+| Full | Y1_Industrial_NTL_CAGR | SEM | 141 | 129 | 0.1607 | — | 329.2 | -153.6 | 19.8 | — | — | — | — | — | — | — | — | — | — | — | — | SLM |
+| Full | Y2_JunJul_Radiance_Dip | OLS | 141 | 130 | 0.8603 | 0.8495 | -80.11 | 51.05 | 19.8 | 282.1 | 9.521e-55 | 350 | 1.019e-76 | 0.356 | 8.135e-14 | 1.482e-05 | 4.124e-10 | 1.376 | 0.2408 | 21.67 | 3.239e-06 | SEM |
+| Full | Y2_JunJul_Radiance_Dip | SLM | 141 | 129 | 0.8779 | — | -95.2 | 59.6 | 19.8 | — | — | — | — | — | — | — | — | — | — | — | — | SEM |
+| Full | Y2_JunJul_Radiance_Dip | SEM | 141 | 129 | 0.8484 | — | -121.9 | 71.93 | 19.8 | — | — | — | — | — | — | — | — | — | — | — | — | SEM |
+| LowVIF | Y1_Industrial_NTL_CAGR | OLS | 141 | 132 | 0.454 | 0.4209 | 430.3 | -206.1 | 1.983 | 10.98 | 0.203 | 7.783 | 0.02041 | 0.4126 | 1.246e-16 | 5.479e-21 | 4.358e-13 | 40.67 | 1.806e-10 | 4.789 | 0.02864 | SLM |
+| LowVIF | Y1_Industrial_NTL_CAGR | SLM | 141 | 131 | 0.7713 | — | 337.2 | -158.6 | 1.983 | — | — | — | — | — | — | — | — | — | — | — | — | SLM |
+| LowVIF | Y1_Industrial_NTL_CAGR | SEM | 141 | 131 | 0.1467 | — | 334.4 | -158.2 | 1.983 | — | — | — | — | — | — | — | — | — | — | — | — | SLM |
+| LowVIF | Y2_JunJul_Radiance_Dip | OLS | 141 | 132 | 0.85 | 0.8409 | -74.1 | 46.05 | 1.983 | 280.7 | 5.354e-56 | 419.4 | 8.531e-92 | 0.4298 | 8.186e-18 | 1.276e-06 | 4.499e-14 | 0.668 | 0.4138 | 34.15 | 5.112e-09 | SEM |
+| LowVIF | Y2_JunJul_Radiance_Dip | SLM | 141 | 131 | 0.8726 | — | -92.85 | 56.42 | 1.983 | — | — | — | — | — | — | — | — | — | — | — | — | SEM |
+| LowVIF | Y2_JunJul_Radiance_Dip | SEM | 141 | 131 | 0.8446 | — | -125.5 | 71.75 | 1.983 | — | — | — | — | — | — | — | — | — | — | — | — | SEM |
 
 ## 5. Top 10 Policy Repurposing Blocks & 3x3 Sensitivity
 | block_uid | block_name | district_name | paddy_ha | mean_gwl_m | ap_subsidy_crore | ap_subsidy_rs_per_paddy_ha | gw_saved_mcm | state_share_cost_cr | net_state_fiscal_impact_cr | gw_saved_mcm_per_cr |

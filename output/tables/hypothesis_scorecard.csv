@@ -1,5 +1,5 @@
-hypothesis,test,statistic,p_value,verdict
-H1: Anthropogenic Depletion,Partial Corr (GWL vs Paddy | CHIRPS),0.17987053453679175,0.03282063069210221,Supported
-H2: Grid Crowding-Out,Two-Way Panel FE (Dry x AP Load),-0.0028459819229952996,0.9138564402613507,Mixed
-H3: De-industrialization,Spatial Model Beta (Subsidy -> NTL CAGR),-0.015386175057235493,0.36183650622147034,Mixed
-H4: ICRIER 50:50 Policy,Net State Fiscal Impact (Rs Cr) @ 30%/35k,494.56408945205465,,"GW Saved: 2,941 MCM"
+hypothesis,test,n_obs,df,statistic,std_err,ci95_low,ci95_high,p_value,p_formatted,stars,verdict
+H1: Anthropogenic Depletion,Partial Corr (GWL vs Paddy | CHIRPS),141,138.0,0.17987053453679175,,0.014393796141367455,0.3357572570065878,0.03282063069210221,0.0328,**,Supported
+H2: Seasonal Grid Crowding-Out,Two-Way Panel FE (Dry x AP Load),1833,1678.0,-0.0028459819229952996,0.026304955296346823,-0.05440369430383508,0.04871173045784447,0.9138564402613507,0.9139,ns,Partially Supported
+H3: Structural De-industrialization,SLM Low-VIF Beta (AP Subsidy -> NTL CAGR),141,131.0,0.01894454048523924,0.005429299988093542,0.008303112508575898,0.029585968461902583,0.000484259260860118,0.0005,***,Not Supported
+H4: Fiscal Repurposing Viability,ICRIER 50:50 Net State Gain (Rs Cr @ 30%/35k),36,,494.56408945205465,,288.85738496803646,822.826817936073,,Deterministic,,Supported
