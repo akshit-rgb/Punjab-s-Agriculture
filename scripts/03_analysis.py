@@ -592,8 +592,8 @@ def run_spatial_and_econometrics(blocks: gpd.GeoDataFrame, logger: logging.Logge
     df_m["ap_subsidy_k_per_ha"] = df_m["ap_subsidy_rs_per_paddy_ha"] / 1000.0
     df_m["zone_southwest"] = (df_m["agro_zone"] == "Southwestern Belt").astype(float)
     df_m["zone_kandi"] = (df_m["agro_zone"] == "Kandi Belt").astype(float)
-    cand_full = ["ap_subsidy_k_per_ha", "paddy_share_pct", "mean_gwl_m", "tubewell_share", "log_dist_nh44_rail_km", "log_dist_substation_km", "log_dist_hub_km", "log_urban_density", "canal_rehab_dummy", "zone_southwest", "zone_kandi", "viirs_rad_2014"]
-    cand_low = ["ap_subsidy_k_per_ha", "paddy_share_pct", "log_dist_nh44_rail_km", "log_dist_substation_km", "log_dist_hub_km", "log_urban_density", "canal_rehab_dummy", "zone_southwest", "zone_kandi", "viirs_rad_2014"]
+    cand_full = ["ap_subsidy_k_per_ha", "paddy_share_pct", "mean_gwl_m", "tubewell_share", "log_dist_nh44_rail_km", "log_dist_substation_km", "log_dist_hub_km", "log_urban_density", "log_udyam_mfg", "canal_rehab_dummy", "zone_southwest", "zone_kandi", "viirs_rad_2014"]
+    cand_low = ["ap_subsidy_k_per_ha", "paddy_share_pct", "log_dist_nh44_rail_km", "log_dist_substation_km", "log_dist_hub_km", "log_urban_density", "log_udyam_mfg", "canal_rehab_dummy", "zone_southwest", "zone_kandi", "viirs_rad_2014"]
 
     reg_rows, coef_rows = [], []
     for spec_name, cand_x in (("Full", cand_full), ("LowVIF", cand_low)):
@@ -839,8 +839,41 @@ def main() -> int:
         m_ff = (blocks["field_parcel_count"].fillna(0) > 0).sum()
         logger.info("Join match rate [Farmer Field Parquets]: %d / %d blocks (%.1f%%)", m_ff, len(blocks), 100.0 * m_ff / max(len(blocks), 1))
 
+    # Merge MoSPI Udyam MSME + ASUSE 2025 District Data (post-2013 industrial validation)
+    def _dist_key(s: Any) -> str:
+        k = re.sub(r"[^A-Z]", "", str(s or "").upper())
+        mp = {
+            "SRIMUKTSARSAHIB": "MUKTSAR", "FEROZEPUR": "FIROZPUR",
+            "SASNAGAR": "SAHIBZADAAJITSINGHNAGAR", "MOHALI": "SAHIBZADAAJITSINGHNAGAR",
+            "SBSNAGAR": "SHAHIDBHAGATSINGHNAGAR", "NAWANSHAHR": "SHAHIDBHAGATSINGHNAGAR",
+            "ROPAR": "RUPNAGAR", "MALERKOTLA": "SANGRUR",
+        }
+        return mp.get(k, k)
+
+    blocks["_dkey"] = blocks["district_name"].map(_dist_key)
+    if config.UDYAM_MSME_DISTRICTS_CSV.exists():
+        ud = pd.read_csv(config.UDYAM_MSME_DISTRICTS_CSV)
+        ud["_dkey"] = ud["dist_canon"].map(_dist_key)
+        keep_ud = [c for c in ("_dkey", "udyam_to_date_total", "udyam_to_date_manufacturing", "msmes_registered_fy2021_22_to_fy2025_26", "momentum_fy2025_26_over_fy2022_23", "registered_per_1000_people", "udyam_mfg_share_pct", "udyam_cagr_21_26_pct", "informal_establishments_asuse_2025") if c in ud.columns]
+        blocks = blocks.merge(ud[keep_ud].drop_duplicates("_dkey"), on="_dkey", how="left")
+        m_ud = blocks["udyam_to_date_manufacturing"].notna().sum()
+        logger.info("Join match rate [Udyam MSME 22 Districts]: %d / %d blocks (%.1f%%)", m_ud, len(blocks), 100.0 * m_ud / max(len(blocks), 1))
+    blocks["log_udyam_mfg"] = np.log1p(pd.to_numeric(blocks.get("udyam_to_date_manufacturing", 0.0), errors="coerce").fillna(0.0).clip(lower=0.0))
+
+    # Calibrate tubewell share using ESO CSV if uploaded, else empirical SHRUG subdistrict + CGWB 2025 canal-rehab adjustment
     blocks["canal_rehab_dummy"] = pd.to_numeric(blocks.get("canal_rehab_dummy", 0), errors="coerce").fillna(0).astype(int)
-    blocks["tubewell_share"] = blocks["tubewell_share"].fillna(0.72).clip(0.0, 1.0) if "tubewell_share" in blocks.columns else 0.72
+    shrug_med = float(blocks["tubewell_share"].median()) if ("tubewell_share" in blocks.columns and blocks["tubewell_share"].notna().any()) else 0.72
+    if config.ESO_TUBEWELLS_DISTRICTS_CSV.exists():
+        eso = pd.read_csv(config.ESO_TUBEWELLS_DISTRICTS_CSV)
+        eso["_dkey"] = eso["dist_canon"].map(_dist_key)
+        tw_c = next((c for c in eso.columns if "share" in c or "pct" in c), None)
+        if tw_c:
+            eso["eso_tw_share"] = pd.to_numeric(eso[tw_c], errors="coerce") / (100.0 if eso[tw_c].max() > 1.5 else 1.0)
+            blocks = blocks.merge(eso[["_dkey", "eso_tw_share"]].drop_duplicates("_dkey"), on="_dkey", how="left")
+            blocks["tubewell_share"] = blocks["eso_tw_share"].fillna(blocks["tubewell_share"]).fillna(shrug_med).clip(0.0, 1.0)
+    else:
+        blocks["tubewell_share"] = blocks["tubewell_share"].fillna(shrug_med).clip(0.0, 1.0)
+    blocks["tubewell_share_cal"] = np.where(blocks["canal_rehab_dummy"] == 1, np.clip(blocks["tubewell_share"] * 0.90, 0.05, 1.0), blocks["tubewell_share"])
     blocks["paddy_ha"] = blocks["paddy_ha"].fillna(0.0).clip(lower=0.0) if "paddy_ha" in blocks.columns else 0.0
 
     # Groundwater interpolation, Proximity & Agro-climatic Zone
@@ -849,7 +882,7 @@ def main() -> int:
     blocks["agro_zone"] = assign_agro_zone(blocks)
 
     # Physics-weighted AP subsidy disaggregation (Rs 7,715 cr / 16,353 MU)
-    blocks["pumping_energy_weight"] = blocks["paddy_ha"] * blocks["tubewell_share"] * blocks["mean_gwl_m"]
+    blocks["pumping_energy_weight"] = blocks["paddy_ha"] * blocks["tubewell_share_cal"] * blocks["mean_gwl_m"]
     w_tot = float(blocks["pumping_energy_weight"].sum())
     blocks["ap_subsidy_crore"] = float(benchmarks["ap_subsidy_cr"]) * (blocks["pumping_energy_weight"] / w_tot) if w_tot > 0 else 0.0
     blocks["ap_power_mu"] = float(benchmarks["unmetered_ap_mu"]) * (blocks["pumping_energy_weight"] / w_tot) if w_tot > 0 else 0.0
@@ -951,6 +984,7 @@ def main() -> int:
             ("log_dist_substation_km", "log Dist. to Substation (km)"),
             ("log_dist_hub_km", "log Dist. to Industrial Hub (km)"),
             ("log_urban_density", r"log WorldPop Density (pop/km$^2$)"),
+            ("log_udyam_mfg", "log Udyam Mfg Units (22 Dists)"),
             ("canal_rehab_dummy", "Canal Rehab Dummy (2024--25)"),
             ("zone_southwest", "Southwestern Belt Dummy"),
             ("zone_kandi", "Kandi Belt Dummy"),
@@ -1083,7 +1117,7 @@ def main() -> int:
                 "stars": r["stars"], "verdict_or_note": f"r2_within={r['r2_within']:.4f}",
             })
     if not coef_df.empty:
-        key_c = coef_df[coef_df["variable"].isin(["ap_subsidy_k_per_ha", "paddy_share_pct", "mean_gwl_m", "tubewell_share", "log_dist_nh44_rail_km", "log_dist_hub_km", "log_urban_density", "canal_rehab_dummy", "W_y_rho", "lambda"])]
+        key_c = coef_df[coef_df["variable"].isin(["ap_subsidy_k_per_ha", "paddy_share_pct", "mean_gwl_m", "tubewell_share", "log_dist_nh44_rail_km", "log_dist_hub_km", "log_urban_density", "log_udyam_mfg", "canal_rehab_dummy", "W_y_rho", "lambda"])]
         for _, r in key_c.iterrows():
             audit_rows.append({
                 "family": f"Econometrics ({r['spec']} {r['model']})", "test_name": f"{r['outcome']}: {r['variable']}",
@@ -1092,9 +1126,112 @@ def main() -> int:
                 "p_value": r["p_value"], "p_formatted": fmt_p(r["p_value"]), "bh_fdr_q": np.nan,
                 "stars": r["stars"], "verdict_or_note": f"VIF={r['vif']:.2f}" if pd.notna(r["vif"]) else "",
             })
+
+    # Post-2013 District VIIRS vs. Udyam MSME + ASUSE 2025 Cross-Validation
+    if config.UDYAM_MSME_DISTRICTS_CSV.exists():
+        ud = pd.read_csv(config.UDYAM_MSME_DISTRICTS_CSV)
+        ud["_dkey"] = ud["dist_canon"].map(_dist_key)
+        d_agg = blocks.groupby("_dkey", as_index=False).agg(
+            district_name=("district_name", "first"),
+            viirs_rad_2025=("viirs_rad_latest", "mean"),
+            viirs_rad_2014=("viirs_rad_2014", "mean"),
+            viirs_ntl_cagr_pct=("viirs_ntl_cagr_pct", "mean"),
+            viirs_junjul_anom=("viirs_junjul_anom", "mean"),
+            ap_subsidy_rs_per_paddy_ha=("ap_subsidy_rs_per_paddy_ha", "mean"),
+            mfg_emp_2013=("mfg_emp_2013", "sum"),
+        ).merge(ud.drop_duplicates("_dkey"), on="_dkey", how="inner")
+        d_agg["log_udyam_mfg"] = np.log1p(d_agg["udyam_to_date_manufacturing"])
+        d_agg["log_asuse_informal"] = np.log1p(d_agg["informal_establishments_asuse_2025"])
+        d_agg.to_csv(config.PROCESSED_DIR / "district_viirs_msme_merged.csv", index=False)
+
+        v_rows = []
+        for vx, vy, lbl in (
+            ("viirs_rad_2025", "log_udyam_mfg", "2025 VIIRS Radiance vs log(Udyam Mfg To-Date)"),
+            ("viirs_rad_2025", "registered_per_1000_people", "2025 VIIRS Radiance vs MSME per 1,000 Pop"),
+            ("viirs_rad_2025", "log_asuse_informal", "2025 VIIRS Radiance vs log(ASUSE 2025 Informal)"),
+            ("viirs_ntl_cagr_pct", "momentum_fy2025_26_over_fy2022_23", "2014-26 VIIRS NTL CAGR vs MSME Momentum (FY25-26/22-23)"),
+            ("viirs_ntl_cagr_pct", "udyam_cagr_21_26_pct", "2014-26 VIIRS NTL CAGR vs Udyam Registration CAGR"),
+        ):
+            sub_v = d_agg[[vx, vy]].dropna()
+            if len(sub_v) >= 6:
+                pr, pp = stats.pearsonr(sub_v[vx], sub_v[vy])
+                sr, sp_v = stats.spearmanr(sub_v[vx], sub_v[vy])
+                lo, hi = fisher_ci(pr, len(sub_v))
+                v_rows.append({
+                    "comparison": lbl, "n_districts": len(sub_v),
+                    "pearson_r": float(pr), "pearson_p": float(pp), "pearson_ci95_low": float(lo), "pearson_ci95_high": float(hi),
+                    "spearman_rho": float(sr), "spearman_p": float(sp_v),
+                    "stars": sig_stars(float(pp)),
+                })
+                audit_rows.append({
+                    "family": "Post-2013 Industrial Validation (Udyam/ASUSE)", "test_name": lbl,
+                    "n_obs": len(sub_v), "df": len(sub_v) - 2, "statistic": float(pr), "std_err": np.nan,
+                    "std_beta": float(sr), "ci95_low": float(lo), "ci95_high": float(hi),
+                    "p_value": float(pp), "p_formatted": fmt_p(float(pp)), "bh_fdr_q": np.nan,
+                    "stars": sig_stars(float(pp)), "verdict_or_note": f"Spearman rho={sr:.4f} (p={fmt_p(sp_v)})",
+                })
+        if v_rows:
+            pd.DataFrame(v_rows).to_csv(config.VIIRS_INDUSTRY_VAL_CSV, index=False)
+
+    # 1966-2017 ICRISAT DLD Multi-Year District Paddy Validation (11 Parent Districts)
+    if config.ICRISAT_DLD_RICE_CSV.exists():
+        ic = pd.read_csv(config.ICRISAT_DLD_RICE_CSV)
+        ic_parent_map = {
+            "AMRITSAR": "Amritsar", "TARNTARAN": "Amritsar",
+            "BATHINDA": "Bhatinda", "MANSA": "Bhatinda", "FARIDKOT": "Bhatinda",
+            "FIROZPUR": "Ferozpur", "FAZILKA": "Ferozpur", "MUKTSAR": "Ferozpur", "MOGA": "Ferozpur",
+            "GURDASPUR": "Gurdaspur", "PATHANKOT": "Gurdaspur",
+            "HOSHIARPUR": "Hoshiarpur",
+            "JALANDHAR": "Jalandhar", "SHAHIDBHAGATSINGHNAGAR": "Jalandhar",
+            "KAPURTHALA": "Kapurthala", "LUDHIANA": "Ludhiana",
+            "PATIALA": "Patiala", "FATEHGARHSAHIB": "Patiala",
+            "RUPNAGAR": "Roopnagar / Ropar", "SAHIBZADAAJITSINGHNAGAR": "Roopnagar / Ropar",
+            "SANGRUR": "Sangrur", "BARNALA": "Sangrur",
+        }
+        blocks["_p1966"] = blocks["_dkey"].map(ic_parent_map)
+        g_p = blocks.groupby("_p1966", as_index=False)["paddy_ha"].sum().rename(columns={"_p1966": "dist_name_icrisat", "paddy_ha": "gee_paddy_ha_2025"})
+        ic_1417 = ic[ic["year"].between(2014, 2017)].groupby("dist_name_icrisat", as_index=False)["rice_area_ha"].mean().rename(columns={"rice_area_ha": "icrisat_rice_ha_2014_17"})
+        ic_66 = ic[ic["year"] == 1966][["dist_name_icrisat", "rice_area_ha"]].rename(columns={"rice_area_ha": "icrisat_rice_ha_1966"})
+        ic_v = g_p.merge(ic_1417, on="dist_name_icrisat", how="inner").merge(ic_66, on="dist_name_icrisat", how="left")
+        if len(ic_v) >= 6:
+            ic_v["expansion_1966_to_2017_fold"] = np.where(ic_v["icrisat_rice_ha_1966"] > 0, ic_v["icrisat_rice_ha_2014_17"] / ic_v["icrisat_rice_ha_1966"], np.nan)
+            ic_v["diff_pct_vs_2014_17"] = 100.0 * (ic_v["gee_paddy_ha_2025"] - ic_v["icrisat_rice_ha_2014_17"]) / ic_v["icrisat_rice_ha_2014_17"]
+            pr_i, pp_i = stats.pearsonr(ic_v["icrisat_rice_ha_2014_17"], ic_v["gee_paddy_ha_2025"])
+            ss_res_i = float(((ic_v["gee_paddy_ha_2025"] - ic_v["icrisat_rice_ha_2014_17"]) ** 2).sum())
+            ss_tot_i = float(((ic_v["icrisat_rice_ha_2014_17"] - ic_v["icrisat_rice_ha_2014_17"].mean()) ** 2).sum())
+            ic_v["pearson_r"] = round(float(pr_i), 4)
+            ic_v["pearson_p"] = float(pp_i)
+            ic_v["r2_parity"] = round(1.0 - ss_res_i / ss_tot_i if ss_tot_i > 0 else np.nan, 4)
+            ic_v.to_csv(config.ICRISAT_PADDY_VAL_CSV, index=False)
+            audit_rows.append({
+                "family": "ICRISAT DLD Validation (1966-2017)", "test_name": "GEE 30m Paddy vs ICRISAT 2014-17 (11 Parent Dists)",
+                "n_obs": len(ic_v), "df": len(ic_v) - 2, "statistic": float(pr_i), "std_err": np.nan,
+                "std_beta": float(ic_v["r2_parity"].iloc[0]), "ci95_low": np.nan, "ci95_high": np.nan,
+                "p_value": float(pp_i), "p_formatted": fmt_p(float(pp_i)), "bh_fdr_q": np.nan,
+                "stars": sig_stars(float(pp_i)), "verdict_or_note": f"Mean 1966->2017 rice fold={ic_v['expansion_1966_to_2017_fold'].mean():.1f}x",
+            })
+
+    # Benchmark Empirical Outputs Against ICRIER, CEEW & Prayas Think-Tank Literature
+    if config.THINKTANK_BENCHMARKS_JSON.exists():
+        with open(config.THINKTANK_BENCHMARKS_JSON, "r", encoding="utf-8") as fh:
+            lit = json.load(fh)
+        emp_sub_ha = float(blocks["ap_subsidy_rs_per_paddy_ha"].mean())
+        ic_pow = float(lit["icrier_pb21_2024"]["power_subsidy_paddy_rs_per_ha"])
+        audit_rows.append({
+            "family": "Think-Tank Benchmark Comparison",
+            "test_name": "Block Mean AP Subsidy (FY26-27) vs ICRIER PB-21 (FY23-24 RE)",
+            "n_obs": len(blocks), "df": np.nan, "statistic": emp_sub_ha, "std_err": ic_pow,
+            "std_beta": emp_sub_ha / ic_pow if ic_pow > 0 else np.nan,
+            "ci95_low": float(lit["ceew_feeder_solarisation"]["solar_feeder_lcoe_rs_per_kwh_range"][0]),
+            "ci95_high": float(lit["ceew_feeder_solarisation"]["solar_feeder_lcoe_rs_per_kwh_range"][1]),
+            "p_value": np.nan, "p_formatted": "Benchmark", "bh_fdr_q": np.nan, "stars": "",
+            "verdict_or_note": f"Emp Rs {emp_sub_ha:,.0f}/ha vs ICRIER Rs {ic_pow:,.0f}/ha AP (Rs 38,973/ha total); CEEW solar LCOE Rs 3.0-3.5 vs ACOS Rs 6.15/kWh",
+        })
+
     pd.DataFrame(audit_rows).to_csv(config.OUTPUT_TABLES / "statistical_audit_full.csv", index=False)
     logger.info("Saved statistical_audit_full.csv and table_econometrics_pub.tex")
 
+    blocks = blocks.drop(columns=["_dkey", "_p1966"], errors="ignore")
     blocks.to_file(config.ANALYSIS_BLOCKS_GPKG, driver="GPKG")
     logger.info("Saved Stage 03 integrated analysis GeoPackage -> %s", config.ANALYSIS_BLOCKS_GPKG.name)
     return 0

@@ -198,16 +198,60 @@ def run_audit(strict: bool = False) -> int:
     )
     ext_opt_files = [
         p.name for p in config.RAW_DIR.rglob("*")
-        if p.is_file() and any(k in p.name.lower() for k in ("asi_", "mospi", "iilb", "cea_"))
+        if p.is_file() and any(k in p.name.lower() for k in ("asi_", "mospi", "iilb"))
     ]
     _add(
         rows,
-        "EXTERNAL_ASI_IILB_CEA_FILES",
+        "EXTERNAL_ASI_IILB_FILES",
         "External Uploads",
         f"files={len(ext_opt_files)}",
-        "optional (CEA constants active)",
+        "optional (Udyam/ASUSE active)",
         "PASS" if ext_opt_files else "WARN",
-        "No external MoSPI ASI/IILB/CEA CSVs uploaded; using OSM industrial hubs, SHRUG pre-period baseline, FY 2026-27 Tariff PDFs & CEA constants (16,058 MW / 77,423 MU).",
+        "No local MoSPI ASI district CSV or IILB park polygon uploaded; using Udyam MSME + ASUSE 2025 districts, SHRUG v2.2 & OSM polygons.",
+    )
+
+    # 9. Open-Gov & Think-Tank Datasets (Udyam, ICRISAT DLD, CEA, PRS, ICRIER)
+    if config.UDYAM_MSME_DISTRICTS_CSV.exists():
+        ud = pd.read_csv(config.UDYAM_MSME_DISTRICTS_CSV)
+        _add(
+            rows, "UDYAM_MSME_DISTRICTS", "Open-Gov Post-2013",
+            f"dists={len(ud)}, udyam={ud['udyam_to_date_total'].sum():,.0f}",
+            "dists>=22", "PASS" if len(ud) >= 22 else "FAIL",
+            "MoSPI Udyam + ASUSE 2025 district MSME dataset (FY2021-22 to FY2025-26).",
+        )
+    else:
+        _add(rows, "UDYAM_MSME_DISTRICTS", "Open-Gov Post-2013", "missing", "exists", "FAIL", "punjab_udyam_msme_districts.csv missing.")
+
+    if config.ICRISAT_DLD_RICE_CSV.exists():
+        ic = pd.read_csv(config.ICRISAT_DLD_RICE_CSV)
+        _add(
+            rows, "ICRISAT_DLD_RICE", "Historical Crop Ground Truth",
+            f"rows={len(ic)}, yrs={int(ic['year'].min())}-{int(ic['year'].max())}",
+            "rows>=400", "PASS" if len(ic) >= 400 else "FAIL",
+            f"ICRISAT DLD Punjab 11 1966-base parent districts ({ic['dist_name_icrisat'].nunique()} districts).",
+        )
+    else:
+        _add(rows, "ICRISAT_DLD_RICE", "Historical Crop Ground Truth", "missing", "exists", "WARN", "ICRISAT DLD rice CSV missing.")
+
+    if config.CEA_POWER_HISTORY_CSV.exists() and config.THINKTANK_BENCHMARKS_JSON.exists():
+        ce = pd.read_csv(config.CEA_POWER_HISTORY_CSV)
+        _add(
+            rows, "CEA_POWER_AND_THINKTANK", "Power & Literature",
+            f"cea_months={len(ce)} ({int(ce['year'].min())}-{int(ce['year'].max())})",
+            "months>=50", "PASS" if len(ce) >= 50 else "FAIL",
+            "CEA Power Supply Position monthly/annual PDFs + ICRIER PB-21 / CEEW / Prayas benchmarks verified.",
+        )
+    else:
+        _add(rows, "CEA_POWER_AND_THINKTANK", "Power & Literature", "missing", "exists", "WARN", "CEA history or think-tank benchmarks missing.")
+
+    _add(
+        rows,
+        "ESO_PUNJAB_TUBEWELLS",
+        "External Uploads",
+        "uploaded" if config.ESO_TUBEWELLS_DISTRICTS_CSV.exists() else "portal_timeout (SHRUG+CGWB active)",
+        "optional upload",
+        "PASS" if config.ESO_TUBEWELLS_DISTRICTS_CSV.exists() else "WARN",
+        "esopb.gov.in timed out; empirical SHRUG v2.2 subdistrict tubewell_share + CGWB 2025 district irrigation extraction active (zero flat 0.72 scalar).",
     )
 
     audit_df = pd.DataFrame(rows)

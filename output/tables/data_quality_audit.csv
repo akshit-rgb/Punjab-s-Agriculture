@@ -8,4 +8,8 @@ PADDY_VALIDATION_R2,Crop Ground Truth,"R2=0.9741, RMSE=17946ha, >15%_err=2",R2>=
 EXTERNAL_DES_PADDY_CSV,External Uploads,not uploaded,optional upload,WARN,Upload DES Punjab district paddy CSV to data/raw/ for external multi-year validation.
 GEE_METRICS_AND_SHRUG,Core Inputs,"blocks=141, paddy_nan=0.0%, shrug_subdists=78",blocks>=140 & nan<=5%,PASS,"Sentinel-1/2 paddy, CHIRPS rainfall & SHRUG v2.2 baseline verified."
 UPLOADED_DOCX_TABLES,External Uploads,tables_extracted=0,auto-ingested when present,WARN,0 .docx files found in project root or data/raw/.
-EXTERNAL_ASI_IILB_CEA_FILES,External Uploads,files=0,optional (CEA constants active),WARN,"No external MoSPI ASI/IILB/CEA CSVs uploaded; using OSM industrial hubs, SHRUG pre-period baseline, FY 2026-27 Tariff PDFs & CEA constants (16,058 MW / 77,423 MU)."
+EXTERNAL_ASI_IILB_FILES,External Uploads,files=0,optional (Udyam/ASUSE active),WARN,"No local MoSPI ASI district CSV or IILB park polygon uploaded; using Udyam MSME + ASUSE 2025 districts, SHRUG v2.2 & OSM polygons."
+UDYAM_MSME_DISTRICTS,Open-Gov Post-2013,"dists=22, udyam=1,623,386",dists>=22,PASS,MoSPI Udyam + ASUSE 2025 district MSME dataset (FY2021-22 to FY2025-26).
+ICRISAT_DLD_RICE,Historical Crop Ground Truth,"rows=572, yrs=1966-2017",rows>=400,PASS,ICRISAT DLD Punjab 11 1966-base parent districts (11 districts).
+CEA_POWER_AND_THINKTANK,Power & Literature,cea_months=78 (2014-2026),months>=50,PASS,CEA Power Supply Position monthly/annual PDFs + ICRIER PB-21 / CEEW / Prayas benchmarks verified.
+ESO_PUNJAB_TUBEWELLS,External Uploads,portal_timeout (SHRUG+CGWB active),optional upload,WARN,esopb.gov.in timed out; empirical SHRUG v2.2 subdistrict tubewell_share + CGWB 2025 district irrigation extraction active (zero flat 0.72 scalar).

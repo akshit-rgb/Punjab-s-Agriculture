@@ -24,12 +24,12 @@ An open-source GIS, Earth Observation, and spatial econometrics pipeline examini
 | Hypothesis | Test | N | Statistic | 95% CI / Range | Exact p-value | Honest Verdict |
 | :--- | :--- | ---: | ---: | :--- | ---: | :--- |
 | H1: Anthropogenic Depletion | Partial Corr (GWL vs Paddy \| CHIRPS) | 141 | 0.1799 | [0.014, 0.336] | 0.0328 ** | Supported |
-| H2: Seasonal Grid Crowding-Out | Two-Way Panel FE (Dry x AP Load) | 1833 | -0.0188 | [-0.063, 0.025] | 0.4026 | Partially Supported |
-| H3: Structural De-industrialization | SLM Low-VIF Beta (AP Subsidy -> NTL CAGR) | 141 | 0.0268 | [0.015, 0.039] | <0.0001 *** | Not Supported |
-| H4: Fiscal Repurposing Viability | ICRIER 50:50 Net State Gain (Rs Cr @ 30%/35k) | 36 | 494.5641 | [288.857, 822.827] | Deterministic | Supported |
+| H2: Seasonal Grid Crowding-Out | Two-Way Panel FE (Dry x AP Load) | 1833 | -0.0193 | [-0.064, 0.025] | 0.3925 | Partially Supported |
+| H3: Structural De-industrialization | SLM Low-VIF Beta (AP Subsidy -> NTL CAGR) | 141 | 0.0293 | [0.017, 0.042] | <0.0001 *** | Not Supported |
+| H4: Fiscal Repurposing Viability | ICRIER 50:50 Net State Gain (Rs Cr @ 30%/35k) | 36 | 496.7602 | [290.321, 825.755] | Deterministic | Supported |
 
-- **ICRIER 50:50 Baseline (30% shift @ ₹35,000/ha in top 25% blocks):** **245,112 ha** diverted, **2,941.3 MCM** groundwater saved, **1,501.6 MU** power saved, net state fiscal impact **₹494.6 Cr**.
-- **Deliverables:** 5 maps (`output/maps/`), 6 analytical charts (`output/charts/`, incl. `chart_06_paddy_validation_and_audit.png`), Data Quality Gate (`output/tables/data_quality_audit.csv`), and Full Study (`output/report/Punjab_Full_Research_Study.md` / `.tex`).
+- **ICRIER 50:50 Baseline (30% shift @ ₹35,000/ha in top 25% blocks):** **245,112 ha** diverted, **2,941.3 MCM** groundwater saved, **1,505.2 MU** power saved, net state fiscal impact **₹496.8 Cr**.
+- **Deliverables:** 5 maps (`output/maps/`), 7 analytical charts (`output/charts/`, incl. `chart_06_paddy_validation_and_audit.png` & `chart_07_viirs_vs_asi_msme_validation.png`), Data Quality Gate (`output/tables/data_quality_audit.csv`), VIIRS-Udyam validation (`output/tables/viirs_industry_validation.csv`), and Full Study (`output/report/Punjab_Full_Research_Study.md` / `.tex`).
 
 <!-- AUTO-SUMMARY-END -->
 

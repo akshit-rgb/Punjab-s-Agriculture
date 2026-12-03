@@ -5,6 +5,7 @@ GEE_Punjab_Research-20261203T144446Z-1-001/GEE_Punjab_Research/Punjab_VIIRS_NTL_
 groundwater/gwl_manual_quarterly_cgwb_pb_1991_2020.csv,.csv,4183.04,groundwater,False
 groundwater/gwl_tel_6_hourly_cgwb_pb_2021_2025.csv,.csv,127423.91,groundwater,False
 groundwater/gwl_tel_6_hourly_cgwb_pb_2026_2030.csv,.csv,4659.66,groundwater,False
+open_gov_thinktank/msme-registrations-by-district.csv,.csv,158.33,open_gov_thinktank,True
 osm_grid/pspcl_feeder_outages.csv,.csv,164.65,osm_grid,False
 Punjab_GEE_01_Paddy-20261203T144410Z-1-001/Punjab_GEE_01_Paddy/01_Punjab_Paddy_Area_2025_CSV.csv,.csv,347.1,Punjab_GEE_01_Paddy-20261203T144410Z-1-001,True
 Punjab_GEE_02_CHIRPS-20261203T144406Z-1-001/Punjab_GEE_02_CHIRPS/02_Punjab_CHIRPS_Monsoon_2014_2026_CSV.csv,.csv,4516.61,Punjab_GEE_02_CHIRPS-20261203T144406Z-1-001,True

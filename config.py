@@ -37,7 +37,9 @@ RAW_SUBDIRS: Dict[str, Path] = {
     "shrug": RAW_DIR / "shrug",
     "osm_grid": RAW_DIR / "osm_grid",
     "fiscal": RAW_DIR / "fiscal",
+    "open_gov": RAW_DIR / "open_gov_thinktank",
 }
+OPEN_GOV_RAW_DIR: Path = RAW_SUBDIRS["open_gov"]
 
 SCRIPTS_DIR: Path = BASE_DIR / "scripts"
 
@@ -142,7 +144,17 @@ WORLDPOP_BLOCKS_CSV: Path = PROCESSED_DIR / "punjab_worldpop_blocks.csv"
 FARMER_FIELDS_DIR: Path = RAW_DIR / "farmer of filde"
 FARMER_FIELDS_BLOCKS_CSV: Path = PROCESSED_DIR / "punjab_farmer_fields_blocks.csv"
 DES_PADDY_VALIDATION_CSV: Path = OUTPUT_TABLES / "paddy_validation_des.csv"
+ICRISAT_PADDY_VAL_CSV: Path = OUTPUT_TABLES / "paddy_validation_icrisat_2014_2017.csv"
+VIIRS_INDUSTRY_VAL_CSV: Path = OUTPUT_TABLES / "viirs_industry_validation.csv"
 DATA_QUALITY_AUDIT_CSV: Path = OUTPUT_TABLES / "data_quality_audit.csv"
+
+UDYAM_MSME_DISTRICTS_CSV: Path = PROCESSED_DIR / "punjab_udyam_msme_districts.csv"
+ICRISAT_DLD_RICE_CSV: Path = PROCESSED_DIR / "punjab_icrisat_dld_rice.csv"
+CEA_POWER_HISTORY_CSV: Path = PROCESSED_DIR / "punjab_cea_power_supply_history.csv"
+PRS_FISCAL_HISTORY_CSV: Path = PROCESSED_DIR / "punjab_prs_fiscal_power_history.csv"
+PSERC_TARIFF_SCHEDULE_CSV: Path = PROCESSED_DIR / "punjab_pserc_tariff_schedule.csv"
+ESO_TUBEWELLS_DISTRICTS_CSV: Path = PROCESSED_DIR / "punjab_eso_tubewells_districts.csv"
+THINKTANK_BENCHMARKS_JSON: Path = PROCESSED_DIR / "thinktank_literature_benchmarks.json"
 
 REPORT_MD: Path = OUTPUT_REPORT / "Punjab_Findings_Report.md"
 SCORECARD_PNG: Path = OUTPUT_REPORT / "summary_scorecard.png"
@@ -194,6 +206,13 @@ WORLDPOP_RAW_URL: str = (
     "https://data.worldpop.org/GIS/Population/Global_2000_2020_1km_UNadj/2020/IND/"
     "ind_ppp_2020_1km_Aggregated_UNadj.tif"
 )
+UDYAM_MSME_DIST_CSV_URL: str = "https://saarthios.com/msme-india-map/downloads/msme-registrations-by-district.csv"
+ICRISAT_DLD_ZIP_URL: str = "https://github.com/swapnilprasad69/Indian-Agriculture-Data-Analysis/raw/main/ICRISAT-District%20Level%20Data.csv.zip"
+ICRIER_PB21_PDF_URL: str = "https://icrier.org/pdf/PB-21.pdf"
+CEA_ENERGY_DASHBOARD_URL: str = "https://cea.nic.in/reports/dashboardView?headingId=107&subHeadingId=1003&subSubHeadingId=10010&lang=en"
+CEA_PEAK_DASHBOARD_URL: str = "https://cea.nic.in/reports/dashboardView?headingId=107&subHeadingId=1003&subSubHeadingId=10011&lang=en"
+CEA_PDF_BASE_URL: str = "https://cea.nic.in/api/dashboardReports/download-pdf/en/{uuid}"
+PRS_STATES_INDEX_URL: str = "https://prsindia.org/budgets/states"
 
 OSM_FALLBACK_SOURCES: Dict[str, str] = {
     "Geo2Day": "https://geo2day.com/asia/india/punjab.html",

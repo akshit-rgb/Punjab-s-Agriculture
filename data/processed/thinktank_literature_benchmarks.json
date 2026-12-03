@@ -1,0 +1,60 @@
+{
+  "icrier_pb21_2024": {
+    "citation": "Singh, R., Thangaraj, P., Juneja, R., & Gulati, A. (July 2024). Saving Punjab and Haryana from Ecological Disaster: Re-aligning Agri-Food Policies. ICRIER Policy Brief 21.",
+    "url": "https://icrier.org/pdf/PB-21.pdf",
+    "verified_from_local_pdf": true,
+    "punjab_ap_power_subsidy_2023_24_re_cr": 9331.0,
+    "punjab_paddy_power_share_pct": 67.01,
+    "punjab_paddy_power_subsidy_2023_24_cr": 6260.0,
+    "power_subsidy_paddy_rs_per_ha": 19761.0,
+    "power_subsidy_gca_rs_per_ha": 11935.0,
+    "canal_irrigation_subsidy_paddy_rs_per_ha": 2351.0,
+    "punjab_canal_irrigated_share_pct": 29.0,
+    "fertilizer_subsidy_paddy_rs_per_ha": 16861.0,
+    "total_input_subsidy_paddy_rs_per_ha": 38973.0,
+    "proposed_diversification_incentive_rs_per_ha": 35000.0,
+    "centre_state_fiscal_split": 0.5,
+    "target_diversion_lakh_ha": 12.0,
+    "total_water_saved_12lakh_ha_bcm": 14.2,
+    "water_saved_m3_per_ha": 11833.3,
+    "water_per_kg_rice_litres": 2000.0,
+    "punjab_gw_extraction_bcm": 28.0,
+    "ghg_emissions_tco2e_per_ha": 5.0
+  },
+  "ceew_feeder_solarisation": {
+    "citation": "CEEW (Council on Energy, Environment and Water). Solarising Agricultural Power Demand by 2030 & PM-KUSUM Component-C Evaluations.",
+    "url": "https://www.ceew.in/",
+    "solar_feeder_lcoe_rs_per_kwh_range": [
+      3.0,
+      3.5
+    ],
+    "conventional_grid_marginal_cost_rs_per_kwh_range": [
+      4.5,
+      5.9
+    ],
+    "india_2030_agri_solar_potential_gw": 191.0,
+    "major_states_annual_farm_subsidy_lakh_cr": 1.3,
+    "punjab_peda_solar_capital_subsidy_pct_range": [
+      60,
+      80
+    ]
+  },
+  "prayas_energy_group": {
+    "citation": "Prayas (Energy Group). (i) Understanding Electricity, Water & Agriculture Linkages; (ii) Sehgal & Kulkarni (Oct 2026), Beyond Consumer Smart Meters: Status of DT and Feeder Metering under RDSS.",
+    "url": "https://energy.prayaspune.org/power-perspectives/dt-feeder-smart-metering",
+    "india_dt_meters_installed_pct_sep2026": 35.0,
+    "avg_feeder_meter_pmpm_rs": 381.0,
+    "avg_dt_meter_pmpm_rs": 280.0,
+    "negative_feeder_loss_note": "Unmetered flat-tariff agricultural consumption after feeder separation produces residual AP MU over-estimation ('negative feeder losses') that masks distribution technical losses."
+  },
+  "rbi_mospi_asi_and_eso_context": {
+    "citation": "RBI Handbook of Statistics on Indian States; MoSPI Annual Survey of Industries (ASI); ESO Statistical Abstract of Punjab.",
+    "punjab_registered_factories_2023_24": 13166,
+    "punjab_registered_factories_2024_25": 13376,
+    "factory_act_threshold_revision_fy": "2024-25 (10->20 with power; 20->40 without power)",
+    "punjab_tubewell_irrigated_share_pct_approx": 72.5,
+    "punjab_canal_irrigated_share_pct_approx": 27.5,
+    "punjab_total_tubewells_lakh_approx": 14.5,
+    "esopb_live_portal_status": "esopb.gov.in ConnectTimeout on automated crawl; subdistrict SHRUG v2.2 + CGWB 2025 GWRA used unless local eso_punjab.csv is supplied."
+  }
+}

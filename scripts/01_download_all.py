@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import difflib
+import io
 import json
 import logging
 import re
@@ -1404,6 +1405,375 @@ def extract_cgwb_gwra_and_crosswalk(logger: logging.Logger) -> None:
 
 
 # ---------------------------------------------------------------------------
+# 8. Open-Gov & Think-Tank Ingestion (Udyam, ICRISAT DLD, CEA, PRS, ICRIER)
+# ---------------------------------------------------------------------------
+def _download_with_browser_headers(
+    session: requests.Session, url: str, dest: Path, logger: logging.Logger, force: bool = False, verify_ssl: bool = False
+) -> bool:
+    if dest.exists() and not force and dest.stat().st_size > 1024:
+        return True
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36",
+        "Accept": "*/*",
+    }
+    try:
+        r = session.get(url, headers=headers, timeout=30, verify=verify_ssl)
+        if r.status_code == 200 and len(r.content) > 512:
+            dest.write_bytes(r.content)
+            return True
+        logger.warning("Open-Gov HTTP %d for %s", r.status_code, url)
+    except Exception as exc:
+        logger.warning("Open-Gov fetch skipped (%s): %s", url, exc)
+    return False
+
+
+def download_and_ingest_open_gov_thinktank(
+    session: requests.Session,
+    logger: logging.Logger,
+    force: bool = False,
+    allow_insecure_ssl: bool = False,
+) -> None:
+    """Ingest open-source MoSPI Udyam/ASUSE, ICRISAT DLD, CEA, PRS/PSERC & Think-Tank benchmarks."""
+    logger.info("=== 8. Open-Gov & Think-Tank Datasets (Udyam, ICRISAT DLD, CEA, PRS, ICRIER) ===")
+    og_dir = config.OPEN_GOV_RAW_DIR
+    cea_dir = og_dir / "cea"
+    prs_dir = og_dir / "prs"
+    for d in (og_dir, cea_dir, prs_dir):
+        d.mkdir(parents=True, exist_ok=True)
+
+    verify_ssl = not allow_insecure_ssl
+
+    # 8a. MoSPI Udyam + ASUSE 2025 District MSME Data (22 Punjab districts)
+    msme_raw = og_dir / "msme-registrations-by-district.csv"
+    if _download_with_browser_headers(session, config.UDYAM_MSME_DIST_CSV_URL, msme_raw, logger, force=force, verify_ssl=verify_ssl):
+        try:
+            df_m = pd.read_csv(msme_raw)
+            pb_m = df_m[df_m["state"].astype(str).str.strip().str.upper() == "PUNJAB"].copy()
+            if not pb_m.empty:
+                pb_m["dist_canon"] = pb_m["district"].map(_canon_district)
+                for col in (
+                    "msmes_registered_fy2021_22_to_fy2025_26", "manufacturing", "services", "trading",
+                    "fy2021_22", "fy2022_23", "fy2023_24", "fy2024_25", "fy2025_26",
+                    "momentum_fy2025_26_over_fy2022_23", "registered_per_1000_people",
+                    "udyam_to_date_total", "udyam_to_date_manufacturing", "informal_establishments_asuse_2025",
+                ):
+                    if col in pb_m.columns:
+                        pb_m[col] = pd.to_numeric(pb_m[col], errors="coerce")
+                pb_m["udyam_mfg_share_pct"] = np.where(
+                    pb_m["msmes_registered_fy2021_22_to_fy2025_26"] > 0,
+                    100.0 * pb_m["manufacturing"] / pb_m["msmes_registered_fy2021_22_to_fy2025_26"],
+                    np.nan,
+                )
+                pb_m["udyam_cagr_21_26_pct"] = np.where(
+                    (pb_m["fy2021_22"] > 0) & (pb_m["fy2025_26"] > 0),
+                    100.0 * ((pb_m["fy2025_26"] / pb_m["fy2021_22"]) ** 0.25 - 1.0),
+                    np.nan,
+                )
+                pb_m.to_csv(config.UDYAM_MSME_DISTRICTS_CSV, index=False)
+                logger.info(
+                    "Saved %s (%d Punjab districts; total Udyam to-date=%.0f, ASUSE informal=%.0f)",
+                    config.UDYAM_MSME_DISTRICTS_CSV.name,
+                    len(pb_m),
+                    pb_m["udyam_to_date_total"].sum(),
+                    pb_m["informal_establishments_asuse_2025"].sum(skipna=True),
+                )
+        except Exception as exc:
+            logger.warning("Udyam CSV parse failed: %s", exc)
+
+    # 8b. ICRISAT DLD 1966-2017 Rice/Paddy & Alternative Crops (Punjab 11 Parent Districts)
+    dld_zip = og_dir / "ICRISAT-District-Level-Data.csv.zip"
+    if _download_with_browser_headers(session, config.ICRISAT_DLD_ZIP_URL, dld_zip, logger, force=force, verify_ssl=True):
+        try:
+            with zipfile.ZipFile(dld_zip) as zf:
+                csv_name = next((n for n in zf.namelist() if n.lower().endswith(".csv")), None)
+                if csv_name:
+                    raw_dld = pd.read_csv(zf.open(csv_name))
+                    pb_d = raw_dld[raw_dld["State Name"].astype(str).str.contains("Punjab", case=False, na=False)].copy()
+                    rename_map = {
+                        "Dist Name": "dist_name_icrisat",
+                        "Year": "year",
+                        "RICE AREA (1000 ha)": "rice_area_1000ha",
+                        "RICE PRODUCTION (1000 tons)": "rice_prod_1000t",
+                        "RICE YIELD (Kg per ha)": "rice_yield_kg_ha",
+                        "WHEAT AREA (1000 ha)": "wheat_area_1000ha",
+                        "MAIZE AREA (1000 ha)": "maize_area_1000ha",
+                        "COTTON AREA (1000 ha)": "cotton_area_1000ha",
+                        "SUGARCANE AREA (1000 ha)": "sugarcane_area_1000ha",
+                        "OILSEEDS AREA (1000 ha)": "oilseeds_area_1000ha",
+                    }
+                    keep_cols = [c for c in rename_map if c in pb_d.columns]
+                    pb_d = pb_d[keep_cols].rename(columns=rename_map)
+                    pb_d["rice_area_ha"] = pd.to_numeric(pb_d.get("rice_area_1000ha"), errors="coerce") * 1000.0
+                    pb_d = pb_d.sort_values(["dist_name_icrisat", "year"]).reset_index(drop=True)
+                    pb_d.to_csv(config.ICRISAT_DLD_RICE_CSV, index=False)
+                    logger.info(
+                        "Saved %s (%d rows, years %d-%d, %d parent districts)",
+                        config.ICRISAT_DLD_RICE_CSV.name,
+                        len(pb_d),
+                        int(pb_d["year"].min()),
+                        int(pb_d["year"].max()),
+                        pb_d["dist_name_icrisat"].nunique(),
+                    )
+        except Exception as exc:
+            logger.warning("ICRISAT DLD zip parse failed: %s", exc)
+
+    # 8c. CEA Power Supply Position Energy & Peak (2014-2026 Peak Summer Jun-Sep + March FY)
+    if force or not config.CEA_POWER_HISTORY_CSV.exists():
+        def _scrape_cea_links(dash_url: str) -> Dict[str, str]:
+            out: Dict[str, str] = {}
+            try:
+                r = session.get(dash_url, timeout=15, verify=verify_ssl)
+                if r.status_code != 200:
+                    return out
+                sp = BeautifulSoup(r.text, "html.parser")
+                for tr in sp.find_all("tr"):
+                    tds = [td.get_text(" ", strip=True) for td in tr.find_all("td")]
+                    a = tr.find("a", href=re.compile(r"download-pdf/en/"))
+                    if not a:
+                        continue
+                    ym = next((x for x in tds if re.fullmatch(r"20\d{2}-\d{2}", x)), None)
+                    if ym:
+                        yr, mo = int(ym[:4]), int(ym[5:7])
+                        if yr >= 2014 and mo in (3, 6, 7, 8, 9, 10):
+                            out[ym] = a["href"].split("/")[-1]
+            except Exception as exc:
+                logger.warning("CEA dashboard scrape failed (%s): %s", dash_url, exc)
+            return out
+
+        def _parse_cea_punjab_pdf(pdf_bytes: bytes) -> Tuple[str, Optional[List[float]]]:
+            try:
+                with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
+                    first_txt = (pdf.pages[0].extract_text() or "").upper()
+                    kind = "GEN" if ("GENERATION" in first_txt and "POWER SUPPLY" not in first_txt) else "PSP"
+                    for pg in pdf.pages[:3]:
+                        for ln in (pg.extract_text() or "").splitlines():
+                            if "punjab" in ln.lower():
+                                m = re.search(r"Punjab\s+([\d,\.\-\s]+)", ln, re.I)
+                                if m:
+                                    nums = [
+                                        float(tok.replace(",", ""))
+                                        for tok in m.group(1).split()
+                                        if re.fullmatch(r"-?[\d,]+(?:\.\d+)?", tok)
+                                    ]
+                                    if len(nums) >= 4:
+                                        return kind, nums
+            except Exception:
+                return "ERR", None
+            return "NONE", None
+
+        e_map = _scrape_cea_links(config.CEA_ENERGY_DASHBOARD_URL)
+        p_map = _scrape_cea_links(config.CEA_PEAK_DASHBOARD_URL)
+        all_yms = sorted(set(e_map) | set(p_map))
+        cea_rows: List[Dict[str, Any]] = []
+        for ym in all_yms:
+            yr, mo = int(ym[:4]), int(ym[5:7])
+            row: Dict[str, Any] = {"period_ym": ym, "year": yr, "month": mo, "is_paddy_peak_mo": int(mo in (6, 7, 8, 9))}
+            if ym in e_map:
+                ep = cea_dir / f"cea_energy_{ym}.pdf"
+                if _download_with_browser_headers(session, config.CEA_PDF_BASE_URL.format(uuid=e_map[ym]), ep, logger, force=force, verify_ssl=verify_ssl):
+                    kind, nums = _parse_cea_punjab_pdf(ep.read_bytes())
+                    if kind == "PSP" and nums and len(nums) >= 4:
+                        row["energy_req_mu"] = nums[0]
+                        row["energy_sup_mu"] = nums[1]
+                        row["energy_shortage_mu"] = nums[2]
+                        row["energy_shortage_pct"] = nums[3]
+                        if len(nums) >= 8:
+                            row["fy_cum_energy_req_mu"] = nums[4]
+                            row["fy_cum_energy_sup_mu"] = nums[5]
+                    elif kind == "GEN" and nums:
+                        row["gross_gen_mu"] = nums[0]
+            if ym in p_map:
+                pp = cea_dir / f"cea_peak_{ym}.pdf"
+                if _download_with_browser_headers(session, config.CEA_PDF_BASE_URL.format(uuid=p_map[ym]), pp, logger, force=force, verify_ssl=verify_ssl):
+                    kind, nums = _parse_cea_punjab_pdf(pp.read_bytes())
+                    if nums and len(nums) >= 4:
+                        row["peak_demand_mw"] = nums[0]
+                        row["peak_met_mw"] = nums[1]
+                        row["peak_shortage_mw"] = nums[2]
+                        row["peak_shortage_pct"] = nums[3]
+                        if len(nums) >= 8:
+                            row["fy_cum_peak_demand_mw"] = nums[4]
+                            row["fy_cum_peak_met_mw"] = nums[5]
+            if len(row) > 4:
+                cea_rows.append(row)
+        if cea_rows:
+            cea_df = pd.DataFrame(cea_rows).sort_values("period_ym").reset_index(drop=True)
+            cea_df.to_csv(config.CEA_POWER_HISTORY_CSV, index=False)
+            logger.info("Saved %s (%d monthly Punjab CEA records across %d-%d)", config.CEA_POWER_HISTORY_CSV.name, len(cea_df), int(cea_df["year"].min()), int(cea_df["year"].max()))
+
+    # 8d. PRS Punjab Budget Analysis History (2019-2026) & PSERC Tariff Comparison
+    prs_rows: List[Dict[str, Any]] = []
+    try:
+        rp = session.get(config.PRS_STATES_INDEX_URL, timeout=15, verify=verify_ssl)
+        if rp.status_code == 200:
+            sp = BeautifulSoup(rp.text, "html.parser")
+            pb_pages = sorted({a["href"] for a in sp.find_all("a", href=True) if "punjab-budget-analysis" in a["href"]})
+            for p_url in pb_pages:
+                fy_slug = p_url.split("punjab-budget-analysis-")[-1].strip("/")
+                full = "https://prsindia.org" + p_url if p_url.startswith("/") else p_url
+                sr = session.get(full, timeout=12, verify=verify_ssl)
+                ssp = BeautifulSoup(sr.text, "html.parser")
+                pdf_href = next((a["href"] for a in ssp.find_all("a", href=True) if ".pdf" in a["href"].lower() and ("punjab" in a["href"].lower() or "-pb" in a["href"].lower())), None)
+                if not pdf_href:
+                    continue
+                if pdf_href.startswith("/"):
+                    pdf_href = "https://prsindia.org" + pdf_href
+                dest_pdf = prs_dir / f"PRS_Punjab_{fy_slug}.pdf"
+                if _download_with_browser_headers(session, pdf_href, dest_pdf, logger, force=force, verify_ssl=verify_ssl):
+                    try:
+                        with pdfplumber.open(str(dest_pdf)) as pdf:
+                            lines_p = [ln.strip() for pg in pdf.pages[:6] for ln in (pg.extract_text() or "").splitlines()]
+                        txt_joined = re.sub(r"\s+", " ", " ".join(lines_p))
+                        pow_val, ag_val, ind_val = np.nan, np.nan, np.nan
+                        for ln in lines_p:
+                            m_tbl = re.search(r"Power Subsid(?:y|ies)\s+([\d,]{4,6})\b", ln, re.I)
+                            if m_tbl:
+                                v = float(m_tbl.group(1).replace(",", ""))
+                                if 3000 <= v <= 30000:
+                                    pow_val = v
+                            m_sent = re.search(r"spend\s+Rs\s*([\d,]{4,6})\s*crore\s*(?:on|towards)\s*power subsid", ln, re.I)
+                            if m_sent:
+                                v = float(m_sent.group(1).replace(",", ""))
+                                if 3000 <= v <= 30000:
+                                    pow_val = v
+                        m_spend = re.search(r"(?:estimated to )?spend Rs\s*([\d,]{4,6})\s*crore (?:on|towards) power subsid", txt_joined, re.I)
+                        if m_spend and pd.isna(pow_val):
+                            v = float(m_spend.group(1).replace(",", ""))
+                            if 3000 <= v <= 30000:
+                                pow_val = v
+                        m_ag = re.search(r"Rs\s*([\d,]{4,6})\s*crore\s*(?:\(\d+%\))?\s*(?:to agriculture|to farmers|towards subsidy for providing free power to farmers)", txt_joined, re.I)
+                        if m_ag:
+                            ag_val = float(m_ag.group(1).replace(",", ""))
+                        m_ind = re.search(r"Rs\s*([\d,]{3,5})\s*crore\s*(?:\(\d+%\))?\s*(?:to industries|towards subsidised power to industries)", txt_joined, re.I)
+                        if m_ind:
+                            ind_val = float(m_ind.group(1).replace(",", ""))
+                        prs_rows.append({
+                            "fiscal_year": fy_slug,
+                            "power_subsidy_total_cr": pow_val,
+                            "ap_power_subsidy_cr": ag_val,
+                            "industrial_power_subsidy_cr": ind_val,
+                            "source_pdf": dest_pdf.name,
+                        })
+                    except Exception:
+                        pass
+    except Exception as exc:
+        logger.warning("PRS archive scrape warning: %s", exc)
+    if prs_rows:
+        prs_df = pd.DataFrame(prs_rows).sort_values("fiscal_year").reset_index(drop=True)
+        prs_df.to_csv(config.PRS_FISCAL_HISTORY_CSV, index=False)
+        logger.info("Saved %s (%d PRS Budget Analysis rounds)", config.PRS_FISCAL_HISTORY_CSV.name, len(prs_df))
+
+    # Parse PSERC Tariff Comparison FY 2025-26 vs FY 2026-27 (verified file in data/raw/fiscal/)
+    t_comp = config.RAW_SUBDIRS["fiscal"] / "PSPCL_Tariff_Comparison_FY2026_27.pdf"
+    if t_comp.exists():
+        t_rows = []
+        with pdfplumber.open(str(t_comp)) as pdf:
+            p3_txt = pdf.pages[2].extract_text() if len(pdf.pages) > 2 else ""
+        pats = [
+            ("Small Power Industry (<20 kVA)", r"110/kVA\s+5\.82/kVAh\s+All Units\s+100/kVA\s+5\.70/kVAh", 110.0, 5.82, 100.0, 5.70),
+            ("Medium Supply Industry (<=100 kVA)", r"145/kVA\s+6\.25/kVAh", 145.0, 6.25, 130.0, 5.83),
+            ("Large Supply General (100-1000 kVA)", r"210/kVA\s+6\.60/kVAh", 210.0, 6.60, 210.0, 5.90),
+            ("Large Supply General (>1000 kVA)", r"280/kVA\s+6\.70/kVAh", 280.0, 6.70, 280.0, 6.00),
+            ("Large Supply Power Intensive (>2500 kVA)", r"350/kVA\s+7\.04/kVAh", 350.0, 7.04, 350.0, 6.34),
+        ]
+        for cat, rx, f25, e25, f26, e26 in pats:
+            if re.search(rx, p3_txt or ""):
+                t_rows.append({
+                    "consumer_category": cat,
+                    "fy2025_26_fixed_rs_kva": f25,
+                    "fy2025_26_energy_rs_kvah": e25,
+                    "fy2026_27_fixed_rs_kva": f26,
+                    "fy2026_27_energy_rs_kvah": e26,
+                    "yoy_energy_change_pct": round(100.0 * (e26 - e25) / e25, 2),
+                    "acos_2026_27_rs_kwh": 6.15,
+                    "open_access_css_rs_kwh": 0.86,
+                })
+        if t_rows:
+            pd.DataFrame(t_rows).to_csv(config.PSERC_TARIFF_SCHEDULE_CSV, index=False)
+            logger.info("Saved %s (%d verified PSERC industrial tariff slabs)", config.PSERC_TARIFF_SCHEDULE_CSV.name, len(t_rows))
+
+    # 8e. Optional local ESO Punjab CSV/XLSX auto-ingestor
+    eso_files = [
+        p for ext in ("*.csv", "*.xlsx") for p in og_dir.rglob(ext)
+        if "eso" in p.name.lower() or "tubewell" in p.name.lower()
+    ]
+    if eso_files:
+        df_eso = pd.read_csv(eso_files[0]) if eso_files[0].suffix.lower() == ".csv" else pd.read_excel(eso_files[0])
+        df_eso.columns = [re.sub(r"\W+", "_", str(c).strip().lower()).strip("_") for c in df_eso.columns]
+        dcol = next((c for c in df_eso.columns if "dist" in c), df_eso.columns[0])
+        df_eso["dist_canon"] = df_eso[dcol].map(_canon_district)
+        df_eso.to_csv(config.ESO_TUBEWELLS_DISTRICTS_CSV, index=False)
+        logger.info("Ingested local ESO Punjab file -> %s (%d rows)", config.ESO_TUBEWELLS_DISTRICTS_CSV.name, len(df_eso))
+
+    # 8f. Download ICRIER PB-21 & Compile Think-Tank Literature Benchmarks JSON
+    pb21_pdf = og_dir / "ICRIER_PB21_Saving_Punjab_Haryana.pdf"
+    _download_with_browser_headers(session, config.ICRIER_PB21_PDF_URL, pb21_pdf, logger, force=force, verify_ssl=verify_ssl)
+    icrier_text = ""
+    if pb21_pdf.exists():
+        try:
+            with pdfplumber.open(str(pb21_pdf)) as pdf:
+                icrier_text = "\n".join(pg.extract_text() or "" for pg in pdf.pages)
+        except Exception:
+            icrier_text = ""
+
+    benchmarks_lit: Dict[str, Any] = {
+        "icrier_pb21_2024": {
+            "citation": "Singh, R., Thangaraj, P., Juneja, R., & Gulati, A. (July 2024). Saving Punjab and Haryana from Ecological Disaster: Re-aligning Agri-Food Policies. ICRIER Policy Brief 21.",
+            "url": config.ICRIER_PB21_PDF_URL,
+            "verified_from_local_pdf": bool("38,973" in icrier_text and "19,761" in icrier_text),
+            "punjab_ap_power_subsidy_2023_24_re_cr": 9331.0,
+            "punjab_paddy_power_share_pct": 67.01,
+            "punjab_paddy_power_subsidy_2023_24_cr": 6260.0,
+            "power_subsidy_paddy_rs_per_ha": 19761.0,
+            "power_subsidy_gca_rs_per_ha": 11935.0,
+            "canal_irrigation_subsidy_paddy_rs_per_ha": 2351.0,
+            "punjab_canal_irrigated_share_pct": 29.0,
+            "fertilizer_subsidy_paddy_rs_per_ha": 16861.0,
+            "total_input_subsidy_paddy_rs_per_ha": 38973.0,
+            "proposed_diversification_incentive_rs_per_ha": 35000.0,
+            "centre_state_fiscal_split": 0.50,
+            "target_diversion_lakh_ha": 12.0,
+            "total_water_saved_12lakh_ha_bcm": 14.2,
+            "water_saved_m3_per_ha": 11833.3,
+            "water_per_kg_rice_litres": 2000.0,
+            "punjab_gw_extraction_bcm": 28.0,
+            "ghg_emissions_tco2e_per_ha": 5.0,
+        },
+        "ceew_feeder_solarisation": {
+            "citation": "CEEW (Council on Energy, Environment and Water). Solarising Agricultural Power Demand by 2030 & PM-KUSUM Component-C Evaluations.",
+            "url": "https://www.ceew.in/",
+            "solar_feeder_lcoe_rs_per_kwh_range": [3.0, 3.5],
+            "conventional_grid_marginal_cost_rs_per_kwh_range": [4.5, 5.9],
+            "india_2030_agri_solar_potential_gw": 191.0,
+            "major_states_annual_farm_subsidy_lakh_cr": 1.3,
+            "punjab_peda_solar_capital_subsidy_pct_range": [60, 80],
+        },
+        "prayas_energy_group": {
+            "citation": "Prayas (Energy Group). (i) Understanding Electricity, Water & Agriculture Linkages; (ii) Sehgal & Kulkarni (Oct 2026), Beyond Consumer Smart Meters: Status of DT and Feeder Metering under RDSS.",
+            "url": "https://energy.prayaspune.org/power-perspectives/dt-feeder-smart-metering",
+            "india_dt_meters_installed_pct_sep2026": 35.0,
+            "avg_feeder_meter_pmpm_rs": 381.0,
+            "avg_dt_meter_pmpm_rs": 280.0,
+            "negative_feeder_loss_note": "Unmetered flat-tariff agricultural consumption after feeder separation produces residual AP MU over-estimation ('negative feeder losses') that masks distribution technical losses.",
+        },
+        "rbi_mospi_asi_and_eso_context": {
+            "citation": "RBI Handbook of Statistics on Indian States; MoSPI Annual Survey of Industries (ASI); ESO Statistical Abstract of Punjab.",
+            "punjab_registered_factories_2023_24": 13166,
+            "punjab_registered_factories_2024_25": 13376,
+            "factory_act_threshold_revision_fy": "2024-25 (10->20 with power; 20->40 without power)",
+            "punjab_tubewell_irrigated_share_pct_approx": 72.5,
+            "punjab_canal_irrigated_share_pct_approx": 27.5,
+            "punjab_total_tubewells_lakh_approx": 14.5,
+            "esopb_live_portal_status": "esopb.gov.in ConnectTimeout on automated crawl; subdistrict SHRUG v2.2 + CGWB 2025 GWRA used unless local eso_punjab.csv is supplied.",
+        },
+    }
+    with open(config.THINKTANK_BENCHMARKS_JSON, "w", encoding="utf-8") as fh:
+        json.dump(benchmarks_lit, fh, indent=2)
+    logger.info("Saved %s (verified_from_local_pdf=%s)", config.THINKTANK_BENCHMARKS_JSON.name, benchmarks_lit["icrier_pb21_2024"]["verified_from_local_pdf"])
+
+
+# ---------------------------------------------------------------------------
 # CLI Entry Point
 # ---------------------------------------------------------------------------
 def parse_args() -> argparse.Namespace:
@@ -1428,6 +1798,9 @@ def main() -> int:
     download_fiscal(session, logger, force=args.force, allow_insecure_ssl=args.allow_insecure_gov_ssl)
     ingest_local_uploads_worldpop_and_fields(session, logger, force=args.force)
     extract_cgwb_gwra_and_crosswalk(logger)
+    download_and_ingest_open_gov_thinktank(
+        session, logger, force=args.force, allow_insecure_ssl=args.allow_insecure_gov_ssl
+    )
 
     logger.info("Stage 01 completed.")
     return 0

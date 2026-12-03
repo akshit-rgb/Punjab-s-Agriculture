@@ -5,9 +5,9 @@ zonal_pairwise,paddy_share_pct,Southwestern Belt,Kandi Belt,29,39,2.843759477135
 zonal_pairwise,mean_gwl_m,Central Plains,Southwestern Belt,73,29,9.248092846028415,1844.0,5.761823936521003e-09,2.3047295746084013e-08,***
 zonal_pairwise,mean_gwl_m,Central Plains,Kandi Belt,73,39,7.158988231008058,2271.0,2.303855874682099e-07,6.911567624046297e-07,***
 zonal_pairwise,mean_gwl_m,Southwestern Belt,Kandi Belt,29,39,-2.089104615020357,467.0,0.22425816626384387,0.24464527228782967,ns
-zonal_pairwise,ap_subsidy_rs_per_paddy_ha,Central Plains,Southwestern Belt,73,29,24085.267476262903,2014.0,1.3943258754128237e-12,1.6731910504953886e-11,***
-zonal_pairwise,ap_subsidy_rs_per_paddy_ha,Central Plains,Kandi Belt,73,39,9441.37238644349,2028.0,0.00022524282775271572,0.00038613056186179834,***
-zonal_pairwise,ap_subsidy_rs_per_paddy_ha,Southwestern Belt,Kandi Belt,29,39,-14643.89508981941,158.0,4.488006896177153e-07,1.0771216550825166e-06,***
+zonal_pairwise,ap_subsidy_rs_per_paddy_ha,Central Plains,Southwestern Belt,73,29,24202.53101388892,2015.0,1.321758586078726e-12,1.586110303294471e-11,***
+zonal_pairwise,ap_subsidy_rs_per_paddy_ha,Central Plains,Kandi Belt,73,39,9581.736195313191,2038.0,0.00017686641212726008,0.00030319956364673154,***
+zonal_pairwise,ap_subsidy_rs_per_paddy_ha,Southwestern Belt,Kandi Belt,29,39,-14620.79481857573,159.0,4.789682920716964e-07,1.1495239009720714e-06,***
 zonal_pairwise,viirs_ntl_cagr_pct,Central Plains,Southwestern Belt,73,29,0.2568334774705079,1229.0,0.20533801397959273,0.24464527228782967,ns
 zonal_pairwise,viirs_ntl_cagr_pct,Central Plains,Kandi Belt,73,39,-0.5559611245589471,1120.0,0.06301307555012635,0.09451961332518952,*
 zonal_pairwise,viirs_ntl_cagr_pct,Southwestern Belt,Kandi Belt,29,39,-0.812794602029455,425.0,0.07909895227005379,0.10546526969340504,ns

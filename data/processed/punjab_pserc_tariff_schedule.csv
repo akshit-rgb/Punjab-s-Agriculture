@@ -1,0 +1,6 @@
+consumer_category,fy2025_26_fixed_rs_kva,fy2025_26_energy_rs_kvah,fy2026_27_fixed_rs_kva,fy2026_27_energy_rs_kvah,yoy_energy_change_pct,acos_2026_27_rs_kwh,open_access_css_rs_kwh
+Small Power Industry (<20 kVA),110.0,5.82,100.0,5.7,-2.06,6.15,0.86
+Medium Supply Industry (<=100 kVA),145.0,6.25,130.0,5.83,-6.72,6.15,0.86
+Large Supply General (100-1000 kVA),210.0,6.6,210.0,5.9,-10.61,6.15,0.86
+Large Supply General (>1000 kVA),280.0,6.7,280.0,6.0,-10.45,6.15,0.86
+Large Supply Power Intensive (>2500 kVA),350.0,7.04,350.0,6.34,-9.94,6.15,0.86
