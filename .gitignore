@@ -1,0 +1,26 @@
+# Raw & Heavy Geospatial Files (reproduced via scripts/01_download_all.py)
+data/raw/
+data/processed/*.gpkg
+data/processed/*.shp
+data/processed/*.dbf
+data/processed/*.shx
+data/processed/*.prj
+data/processed/*.cpg
+data/processed/*.sbn
+data/processed/*.sbx
+data/processed/*.part
+
+# Keep lightweight verified benchmark JSON tracked
+!data/processed/punjab_fiscal_benchmarks_2026_27.json
+
+# Python / Virtual Environments / OS Metadata
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+*.part
+*.tmp
+.DS_Store
+Thumbs.db
+desktop.ini
